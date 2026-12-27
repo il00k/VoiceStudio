@@ -632,7 +632,7 @@ docker exec -w /src vs-node node --test tests/frontend/*.test.mjs
 **4. Start the app and check it answers**, still without publishing a port:
 
 ```sh
-docker run -d --name vs-app --memory 4g --memory-swap 8g --cpus 4 \
+docker run -d --name vs-app --memory 3584m --memory-swap 3584m --cpus 4 \
   -v vs-data:/app/omnivoice_data voicestudio:local-cpu
 docker exec vs-app curl -fsS http://127.0.0.1:3900/health
 ```
@@ -652,8 +652,10 @@ docker cp vs-app:/tmp/cosyvoice.wav .
 ```
 
 Poll the status route until `installed` is true; the first install downloads
-about 5 GB of weights. CosyVoice 3 on the CPU needs about 4 GB of memory once
-loaded, so stop the test containers first.
+about 5 GB of weights. CosyVoice 3 on the CPU runs within a 3.5 GB container
+limit with no swap (`--memory 3584m --memory-swap 3584m`): it loads with a peak
+of about 2.7 GB, and on a laptop CPU a six-second sentence took about six
+minutes. Stop the test containers first.
 
 **6. Clean up** only what these steps created:
 
