@@ -41,24 +41,30 @@ gives CosyVoice its own folder under the data directory and its own Python
 
 It differs from upstream's own setup:
 
-- **PyTorch 2.7.0.** The CUDA 12.8 build on an NVIDIA GPU, the CPU build on
-  Linux ROCm build on a ROCm host, the CPU build on other Windows and Linux
-  machines, and the regular build on Apple Silicon.
-  Upstream's 2.3.1 exists only for CUDA 12.1 and cannot run on RTX 50-series
-  GPUs. On Linux ARM64 (for example DGX Spark) only torch takes that build
-  and torchaudio installs the plain 2.7.0 wheel, because PyTorch publishes
-  its ARM64 torchaudio 2.7.0 without a `+cu128` or `+cpu` label.
+- **PyTorch 2.10.0.** The CUDA 12.8 build on an NVIDIA GPU, the ROCm 7.1
+  build on a ROCm host, and the CPU build elsewhere. Upstream's 2.3.1 exists
+  only for CUDA 12.1, cannot run on RTX 50-series GPUs and has published
+  advisories. torchaudio 2.9 and later read audio only through torchcodec, so
+  the sidecar reads prompt clips with soundfile. On Linux ARM64 (for example
+  DGX Spark) only torch takes the labelled build and torchaudio installs the
+  plain wheel.
+- **Lower memory while loading.** The sidecar memory-maps `llm.pt` and
+  `flow.pt` and loads them in place, so the weights stay file pages instead of
+  a second copy, and it starts ONNX Runtime's sessions on first use without
+  its CPU arena. On the CPU the model loads with a peak of about 2.7 GB and
+  holds about 0.8 GB of its own memory once loaded (measured in Docker under a
+  3.5 GB limit with no swap, where upstream's loading runs out of memory).
 - **Leaner dependencies.** No TensorRT, DeepSpeed or GPU onnxruntime, and no
   third-party package index. Upstream uses them for extra speed on Linux;
-  synthesis works without them. On Windows x64 PyWORLD installs from its
-  published wheel and needs no compiler. Elsewhere it requires one: Xcode
-  Command Line Tools on macOS, Visual Studio Build Tools with C++ on Windows
-  ARM64, or the distribution’s C++ build tools on Linux. Without one, the install stops
+  synthesis works without them. PyWORLD is built from source, which needs
+  the distribution’s C++ build tools (`base-devel` on Arch). Without them, the install stops
   with "no C++ compiler found" and names the tools for your system; install
   them and click **Install** again to resume. SoX is not needed.
 - **Patched dependencies.** Where upstream pins a release with a published
   security advisory (diffusers, hydra-core, lightning, modelscope, onnx,
-  protobuf, transformers), the install uses the fixed release. Healthy installs
+  protobuf, transformers), the install uses the fixed release, and it pins the
+  first patched release of packages upstream leaves open (aiohttp, certifi,
+  httpx2, httpcore2, pillow, setuptools, soupsieve). Healthy installs
   from before 0.6.3 keep working with Python 3.10 and transformers 5.10.1, whose
   known flaw is in the `transformers serve` command that VoiceStudio never
   runs. To move one to the fixed release, uninstall CosyVoice in
@@ -73,8 +79,8 @@ It differs from upstream's own setup:
 
 Nothing it installs touches VoiceStudio itself or any other engine, and
 **Delete** in the same row removes only that folder. An existing source
-installation keeps working as it is. The button is not offered on Intel
-Macs, where PyTorch 2.7.0 has no build.
+installation keeps working as it is. An install made before the move to
+PyTorch 2.10 keeps working; **Repair** moves it to the new packages.
 
 CosyVoice 3 has no built-in voices. With no reference clip, the one-click
 install speaks in the voice of upstream's own sample prompt; a source
@@ -110,7 +116,7 @@ Include these facts in a support question or bug report:
    selecting **Re-check**.
 3. The CosyVoice lines from **Settings > Logs > Backend** immediately after
    that check.
-4. On Windows, the output of `where.exe sox` in PowerShell.
+4. The output of `command -v sox` in a terminal.
 
 These facts distinguish a downloaded-model state from a missing Python runtime,
 missing SoX executable, or incorrect model directory. Do not delete a model

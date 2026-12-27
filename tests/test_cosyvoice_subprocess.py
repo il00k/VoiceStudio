@@ -339,24 +339,21 @@ def test_cached_qwen_mask_includes_prompt_without_unmasking_padding(monkeypatch,
     assert sidecar._qwen_attention_mask(xs, current, None) is current
 
 
-def test_qwen_initialization_preserves_checkpoint_precision_and_restores_loader(monkeypatch, tmp_path):
+def test_loading_keeps_the_checkpoints_fp32_values_in_a_bf16_skeleton(monkeypatch, tmp_path):
+    """Transformers 5 builds Qwen in the blank checkpoint's bf16; llm.pt must not be rounded into it."""
     sidecar, _ = _load_sidecar(monkeypatch, tmp_path, [])
-    class Loader:
-        @classmethod
-        def from_pretrained(cls, path, **kwargs):
-            layer = torch.nn.Linear(1, 1, bias=False).to(kwargs.get("torch_dtype", torch.bfloat16))
-            layer.load_state_dict({"weight": torch.tensor([[1.003]])})
-            return layer
-    class Qwen(Loader):
-        pass
-    monkeypatch.setitem(sys.modules, "transformers", types.SimpleNamespace(Qwen2ForCausalLM=Qwen))
-    with sidecar._qwen_full_precision_load():
-        layer = Qwen.from_pretrained("local")
-        assert torch.equal(layer.weight, torch.tensor([[1.003]]))
-    assert "from_pretrained" not in Qwen.__dict__
-    with pytest.raises(ValueError), sidecar._qwen_full_precision_load():
+    checkpoint = tmp_path / "llm.pt"
+    torch.save({"weight": torch.tensor([[1.003]])}, checkpoint)
+    layer = torch.nn.Linear(1, 1, bias=False).to(torch.bfloat16)
+    with sidecar._low_memory_load():
+        layer.load_state_dict(torch.load(str(checkpoint), map_location="cpu", weights_only=True), strict=True)
+    assert layer.weight.dtype == torch.float32
+    assert torch.equal(layer.weight, torch.tensor([[1.003]]))
+    with pytest.raises(ValueError), sidecar._low_memory_load():
         raise ValueError("load failed")
-    assert "from_pretrained" not in Qwen.__dict__
+    plain = torch.nn.Linear(1, 1, bias=False).to(torch.bfloat16)
+    plain.load_state_dict({"weight": torch.tensor([[1.003]])})
+    assert plain.weight.dtype == torch.bfloat16  # restored outside the load
 
 
 def test_qwen_cached_decode_matches_full_context_without_model_download(monkeypatch, tmp_path):
@@ -532,7 +529,7 @@ def test_prompt_clips_are_read_without_torchcodec(monkeypatch, tmp_path):
 
 
 def test_checkpoints_load_memory_mapped_and_onnx_without_its_arena(monkeypatch, tmp_path):
-    """Loading must not hold a second in-memory copy of each checkpoint."""
+    """Loading must not hold a second in-memory copy of each checkpoint, nor overlap the ONNX sessions."""
     sidecar, _ = _load_sidecar(monkeypatch, tmp_path, [])
     seen = []
 
@@ -542,14 +539,17 @@ def test_checkpoints_load_memory_mapped_and_onnx_without_its_arena(monkeypatch, 
 
     ort = types.ModuleType("onnxruntime")
     ort.SessionOptions = Options
-    ort.InferenceSession = lambda path, sess_options=None, **kw: seen.append(sess_options)
+    ort.InferenceSession = lambda path, sess_options=None, **kw: (
+        seen.append(sess_options) or types.SimpleNamespace(run=lambda *a: "ran"))
     monkeypatch.setitem(sys.modules, "onnxruntime", ort)
 
     checkpoint = tmp_path / "llm.pt"
     torch.save({"w": torch.ones(8)}, checkpoint)
     with sidecar._low_memory_load():
         state = torch.load(str(checkpoint), map_location="cpu", weights_only=True)
-        ort.InferenceSession("tokenizer.onnx", sess_options=Options(), providers=["CPUExecutionProvider"])
+        tokenizer = ort.InferenceSession("tokenizer.onnx", sess_options=Options(), providers=["CPUExecutionProvider"])
+    assert seen == []  # not while the model loads
+    assert tokenizer.run(None, {}) == "ran"
     with open("/proc/self/maps", encoding="utf-8") as maps:
         assert str(checkpoint) in maps.read()  # file pages, not a heap copy
     assert float(state["w"].sum()) == 8.0

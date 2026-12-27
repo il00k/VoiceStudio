@@ -141,41 +141,6 @@ def _model_dir(checkout: str) -> str:
     return override
 
 
-@contextlib.contextmanager
-def _qwen_full_precision_load():
-    """Load trained fp32 weights before any explicit upstream fp16 conversion.
-
-    Transformers 5 otherwise constructs Qwen in the blank checkpoint's bf16
-    dtype. Loading llm.pt into it rounds trained weights irreversibly; calling
-    float() afterwards cannot recover them. This sidecar loads one model at a
-    time, and restores the inherited classmethod even when loading fails.
-    """
-    import torch
-    import transformers
-
-    Qwen2ForCausalLM = getattr(transformers, "Qwen2ForCausalLM", None)
-    if Qwen2ForCausalLM is None:
-        yield  # Legacy CosyVoice 1 environments do not use Qwen.
-        return
-    owned = Qwen2ForCausalLM.__dict__.get("from_pretrained")
-    original = Qwen2ForCausalLM.from_pretrained
-
-    def load(cls, *args, **kwargs):
-        # torch_dtype also supports existing user-managed Transformers 4 envs.
-        if "dtype" not in kwargs and "torch_dtype" not in kwargs:
-            kwargs["torch_dtype"] = torch.float32
-        return original(*args, **kwargs)
-
-    Qwen2ForCausalLM.from_pretrained = classmethod(load)
-    try:
-        yield
-    finally:
-        if owned is None:
-            del Qwen2ForCausalLM.from_pretrained
-        else:
-            Qwen2ForCausalLM.from_pretrained = owned
-
-
 def _qwen_attention_mask(xs, masks, cache):
     """Include cached prompt tokens in upstream's unpadded incremental mask."""
     if cache is None or masks.shape[-1] != xs.shape[1]:
@@ -209,20 +174,38 @@ def _repair_qwen_cache(model):
     encoder.forward_one_step = forward_one_step
 
 
+class _OnFirstUse:
+    """An ONNX Runtime session created when first used, not while the model loads."""
+
+    def __init__(self, create):
+        self._create, self._session = create, None
+
+    def __getattr__(self, name):
+        if self._session is None:
+            self._session = self._create()
+        return getattr(self._session, name)
+
+
 @contextlib.contextmanager
 def _low_memory_load():
-    """Read checkpoints without a second in-memory copy.
+    """Keep the checkpoints as file pages instead of copies in memory.
 
     Upstream's ``torch.load`` copies each whole state dict into memory beside
     the parameters it is loaded into (1.9 GB for llm.pt, 1.3 GB for flow.pt).
-    Memory-mapped, the dict is file pages the kernel can drop once copied.
-    ONNX Runtime's CPU arena otherwise holds the speech tokenizer's
-    initializers a second time.
+    Memory-mapped and assigned, the parameters are the checkpoint's own pages,
+    which the kernel can drop and read again, and they keep its fp32 values
+    exactly. The ONNX sessions start on first use, after the model's throwaway
+    construction weights are gone, and without ONNX Runtime's CPU arena, which
+    otherwise holds the speech tokenizer's initializers a second time.
     """
     import onnxruntime  # noqa: PLC0415
     import torch  # noqa: PLC0415
 
     load, session = torch.load, onnxruntime.InferenceSession
+    load_state = torch.nn.Module.load_state_dict
+
+    def assigned(module, state_dict, strict=True, assign=True):
+        return load_state(module, state_dict, strict=strict, assign=assign)
 
     def mapped(f, *args, **kwargs):
         if isinstance(f, (str, os.PathLike)) and "mmap" not in kwargs:
@@ -233,13 +216,15 @@ def _low_memory_load():
         sess_options = sess_options or onnxruntime.SessionOptions()
         sess_options.enable_cpu_mem_arena = False
         sess_options.enable_mem_pattern = False
-        return session(path, sess_options, *args, **kwargs)
+        return _OnFirstUse(lambda: session(path, sess_options, *args, **kwargs))
 
     torch.load, onnxruntime.InferenceSession = mapped, lean
+    torch.nn.Module.load_state_dict = assigned
     try:
         yield
     finally:
         torch.load, onnxruntime.InferenceSession = load, session
+        torch.nn.Module.load_state_dict = load_state
 
 
 def _model_proof(folder: str) -> dict:
@@ -306,7 +291,7 @@ def _load_model(stdout):
         frontend.load_wav = _load_wav
 
         before = _model_proof(model_dir)
-        with _qwen_full_precision_load(), _low_memory_load():
+        with _low_memory_load():
             model = AutoModel(model_dir=model_dir)
         # Files that changed while they were being read prove nothing.
         _LOADED_PROOF = before if before == _model_proof(model_dir) else {}
