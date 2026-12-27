@@ -62,4 +62,4 @@ Before changing anything, read https://github.com/debpalash/VoiceStudio/blob/mai
 
 VoiceStudio ships **continuous-to-main**, with no release candidates and no soak windows.
 This Linux-only branch publishes no releases and no Docker images. CI builds the
-AppImage and deb without publishing them. Version bumps require owner approval.
+AppImage without publishing it. Version bumps require owner approval.

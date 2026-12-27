@@ -64,7 +64,7 @@ VoiceStudio/
 │   ├── build/                   packaging inputs: icons
 │   ├── scripts/                 dev launcher, AppImage update-info embedding
 │   ├── vite.web.config.ts       browser build (`bun run build:web`) → frontend/dist/
-│   └── electron-builder.config.mjs   Linux packages: AppImage + deb
+│   └── electron-builder.config.mjs   Linux package: AppImage
 │
 ├── native/desktop-bridge/       ⟵ Rust helper used by Electron
 │

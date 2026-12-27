@@ -19,7 +19,7 @@ resolves anywhere, the app downloads its own checksummed static build;
 **Settings → Audio tools** shows which binaries are in use and lets you
 override them or update yt-dlp.
 
-## Install (AppImage or .deb)
+## Install (AppImage)
 
 <a id="install-appimage"></a>
 
@@ -28,12 +28,9 @@ This branch publishes no packages. Build them from a checkout with `bun run dist
 for an upstream version from the
 [upstream releases page](https://github.com/debpalash/VoiceStudio/releases/latest):
 
-| Package | File |
-|---|---|
-| AppImage (any distribution) | `VoiceStudio-<version>-linux-x64.AppImage` |
-| Debian / Ubuntu package | `VoiceStudio-<version>-linux-x64.deb` |
-
-**AppImage:**
+The package is `VoiceStudio-<version>-linux-x64.AppImage`, which runs on any
+distribution, including Arch Linux and Omarchy. This branch builds no `.deb`;
+upstream releases still offer one for Debian and Ubuntu.
 
 ```bash
 chmod +x VoiceStudio-*-linux-x64.AppImage
@@ -45,27 +42,14 @@ The [shell installer](script.md) (`curl -fsSL https://voicestudio.sh/install | s
 downloads the latest AppImage, verifies it against the release's
 `SHA256SUMS.txt`, and installs it as `~/.local/bin/VoiceStudio`.
 
-Current builds include the unified terminal command. Debian packages expose
-`voicestudio` through `/usr/bin` and the shell installer through `~/.local/bin`.
-A downloaded AppImage links `~/.local/bin/voicestudio` on first launch and, if
+Current builds include the unified terminal command. The shell installer
+exposes `voicestudio` through `~/.local/bin`. A downloaded AppImage links `~/.local/bin/voicestudio` on first launch and, if
 your shell does not already search `~/.local/bin`, adds it to your shell profile
 once. Open a new terminal afterwards. `voicestudio` opens
 the app, and commands start it in the background when it is not running; no
 separate Python installation is needed. Existing custom launchers are not
 replaced; see [Terminal command](script.md#terminal-command).
-The .deb also keeps the pre-rename `voicestudio-electron` command as a link to
-`voicestudio`, so existing scripts keep working.
-
-**.deb:**
-
-```bash
-sudo apt install ./VoiceStudio-<version>-linux-x64.deb
-```
-
-AppImage installs a downloaded update when you quit. An official `.deb`
-installed through dpkg can apply updates with **Restart** in the app, which
-asks for administrator permission. You can also install the newer `.deb`
-through your package manager.
+The AppImage installs a downloaded update when you quit.
 
 Compare an upstream download with that release's `SHA256SUMS.txt` before installing.
 
@@ -149,7 +133,7 @@ already listening on port 3900, otherwise it starts its own. Other commands:
 | Command | What it does |
 |---|---|
 | `bun run desktop-prod` | Build Electron and launch the production bundle |
-| `bun run dist` | Build the AppImage and `.deb` in `electron/release/` without publishing |
+| `bun run dist` | Build the AppImage in `electron/release/` without publishing |
 | `bun run smoke-test` | Build and launch an isolated packaged app |
 
 See [Electron setup](../../electron/README.md) for backend configuration and
@@ -185,7 +169,7 @@ There is no native ChromeOS, tablet or phone app, and VoiceStudio does not run
 inside the browser alone: the models need a real backend.
 
 - **Chromebook with Linux development environment on x86-64:** install the
-  AppImage or `.deb` ([Install](#install-appimage-or-deb)). Expect CPU-only
+  AppImage ([Install](#install-appimage)). Expect CPU-only
   generation (the container has no GPU access on most devices) and enough RAM
   for the model you pick. ARM Chromebooks are not supported: the Linux builds
   are x86-64 only.
@@ -256,19 +240,6 @@ On Wayland sessions you can also try forcing X11 (XWayland) with
 and GPU driver in a GitHub issue. Other Chromium or Electron switches given to
 the AppImage, or to `voicestudio` without a command, also go to the app, except
 the command's own options such as `--version` and `--help`, which it runs itself.
-
-## .deb ffprobe conflict
-
-<a id="deb-ffprobe-conflict"></a>
-
-This applies only to upgrades from **pre-v0.3** `.deb` packages, which
-installed `ffprobe` into `/usr/bin/ffprobe` and could clobber the system copy.
-If `ffprobe -version` reports the wrong binary after such an upgrade,
-reinstall the system package:
-
-```bash
-sudo apt install --reinstall ffmpeg
-```
 
 ## Restricted networks (China / Russia)
 

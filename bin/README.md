@@ -2,7 +2,7 @@
 
 This directory holds the paths for native Linux binaries. The files in git are
 zero-byte placeholders. CI builds the real binaries
-(`.github/workflows/build-omnivoice-tts.yml`), and the AppImage and deb ship
+(`.github/workflows/build-omnivoice-tts.yml`), and the AppImage ships
 them under `resources/bin/` (#2780). Today:
 
 | File | Built from | Purpose |

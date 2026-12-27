@@ -21,8 +21,8 @@ points here. Complete the setup, not just a plan.
 2. **Inspect the device.** OS, CPU architecture, GPU, RAM/VRAM, free disk, and any
    existing VoiceStudio install, backend or downloaded models.
 3. **Install.**
-   - Default: build the Linux `.AppImage` and `.deb` with `bun run dist`, or use the
-     latest upstream release asset `VoiceStudio-<version>-linux-x64.AppImage` or `.deb`,
+   - Default: build the Linux `.AppImage` with `bun run dist`, or use the
+     latest upstream release asset `VoiceStudio-<version>-linux-x64.AppImage`,
      or the [install script](script.md).
    - From source: follow [`electron/README.md`](../../electron/README.md) —
      run `bun run dev` from the repository root. It installs the JavaScript and,

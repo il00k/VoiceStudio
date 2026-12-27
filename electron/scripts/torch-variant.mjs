@@ -218,12 +218,3 @@ export function cudaOnlyPackages(lockText) {
   ].sort();
 }
 
-/** Preserve SDK packages on repair; never lay locked CUDA/CT2 over the HIP overlay. */
-export function windowsRocmSyncArgs(lockText) {
-  return [
-    '--inexact',
-    ...['torch', 'torchaudio', 'torchvision', 'ctranslate2', ...cudaOnlyPackages(lockText)].flatMap(
-      (name) => ['--no-install-package', name],
-    ),
-  ];
-}

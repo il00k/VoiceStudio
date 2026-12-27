@@ -133,7 +133,7 @@ location instead.
 
 The desktop installers ship this native binary under `resources/bin/`
 ([#2780](https://github.com/debpalash/VoiceStudio/issues/2780)) in the Linux
-AppImage and deb. The app passes that folder to the backend as `OMNIVOICE_GGUF_BIN_DIR`, so the
+AppImage. The app passes that folder to the backend as `OMNIVOICE_GGUF_BIN_DIR`, so the
 engine finds it wherever the app environment lives
 ([#4051](https://github.com/debpalash/VoiceStudio/issues/4051)).
 The Docker image does not include it yet;

@@ -66,7 +66,7 @@ sys.stdout.write(Path(os.environ['FIXTURE_PAYLOAD_FILE']).read_text(encoding='ut
 
 
 @pytest.mark.parametrize('event', ['pull_request', 'push', 'merge_group'])
-@pytest.mark.parametrize('path', ['electron/tests/deb-scripts.test.mjs', 'electron/src/main/backend.test.ts',
+@pytest.mark.parametrize('path', ['electron/tests/cli-bundle.test.mjs', 'electron/src/main/backend.test.ts',
                                   'docs/install/nix.md'])
 def test_nix_scope_skips_actual_docs_and_test_only_changes(tmp_path: Path, event: str, path: str) -> None:
     values, _, calls = _scope(tmp_path, [{'status': 'modified', 'filename': path}], event=event)

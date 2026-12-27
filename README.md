@@ -5,7 +5,7 @@
   </p>
   <h2>AI voice studio. On your device.</h2>
   <h3>Clone, design, dub, dictate, transcribe and narrate in 646 languages.</h3>
-  <p>Linux desktop build for x64: AppImage, deb, source or Docker.</p>
+  <p>Linux desktop build for x64: AppImage, source or Docker.</p>
   <p>
     <a href="https://voicestudio.sh/?utm_source=github&utm_medium=readme&utm_campaign=project">Website</a> ·
     <a href="#get-started">Get started</a> ·
@@ -105,7 +105,7 @@ This branch builds VoiceStudio for Linux x64 only. Pick one of the four install 
 
 Native GGUF engines use Vulkan on AMD, Intel and NVIDIA GPUs ([OmniVoice](docs/engines/omnivoice-gguf.md#vulkan-acceleration), [CosyVoice](docs/engines/cosyvoice-gguf.md)). Packages built in CI include OmniVoice GGUF with Vulkan and target glibc 2.35. A local `bun run dist` includes the GGUF runtime only after you build it, as [bin/README.md](bin/README.md) describes. No GPU? The app works on the CPU, more slowly. Speed by engine and hardware is in [performance](docs/performance.md).
 
-### AppImage or deb, built from this checkout
+### AppImage, built from this checkout
 
 Install the build prerequisites in the [Linux guide](docs/install/linux.md#building-from-source), then run from the repository root:
 
@@ -114,20 +114,14 @@ bun install
 bun run dist
 ```
 
-`bun run dist` runs electron-builder and writes `VoiceStudio-<version>-linux-x64.AppImage` and `VoiceStudio-<version>-linux-x64.deb` to `electron/release/`. Run the AppImage on any distribution, including Arch Linux:
+`bun run dist` runs electron-builder and writes `VoiceStudio-<version>-linux-x64.AppImage` to `electron/release/`. Run the AppImage on any distribution, including Arch Linux:
 
 ```sh
 chmod +x electron/release/VoiceStudio-*-linux-x64.AppImage
 ./electron/release/VoiceStudio-*-linux-x64.AppImage
 ```
 
-On Debian or Ubuntu, you can install the deb instead:
-
-```sh
-sudo apt install ./electron/release/VoiceStudio-*-linux-x64.deb
-```
-
-The same two files for each upstream version are on the [upstream releases page](https://github.com/debpalash/VoiceStudio/releases/latest). This branch publishes no releases.
+The AppImage for each upstream version is on the [upstream releases page](https://github.com/debpalash/VoiceStudio/releases/latest). This branch publishes no releases.
 
 ### Install script
 

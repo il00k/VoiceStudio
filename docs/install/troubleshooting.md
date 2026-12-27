@@ -558,14 +558,6 @@ Russia, sometimes on corporate proxies.
 [#57](https://github.com/debpalash/VoiceStudio/issues/57),
 [#60](https://github.com/debpalash/VoiceStudio/issues/60).
 
-## 7. `.deb` ffprobe path conflict on upgrade
-
-**Symptom:** after upgrading from a pre-v0.3 .deb, `ffprobe -version` reports
-"VoiceStudio bundled ffprobe" instead of the system ffmpeg, breaking other apps
-that rely on `/usr/bin/ffprobe`.
-
-**Fix:** see [linux.md#deb-ffprobe-conflict](linux.md#deb-ffprobe-conflict).
-
 ## 7b. "Media engine unavailable" / FFmpeg questions
 
 FFmpeg, FFprobe, and yt-dlp are **not** things you install for VoiceStudio.

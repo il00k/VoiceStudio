@@ -82,8 +82,8 @@ Then restart the backend.
 
 ### Packaged / installer build (read-only — use the popover)
 
-The signed desktop installers (`.dmg`, `.msi`, AppImage, `.deb`) ship a
-**read-only, code-signed Python environment**. Installing extra packages into it
+The desktop AppImage ships a
+**read-only Python environment**. Installing extra packages into it
 would break the signature, so **in-app install is intentionally disabled** on
 these builds. Selecting an uninstalled engine there shows a highlighted button
 that opens a small popover with everything you need:

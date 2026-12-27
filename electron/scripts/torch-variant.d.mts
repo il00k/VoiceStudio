@@ -20,7 +20,6 @@ export function selectTorchVariant(options?: {
 }): Promise<SelectedTorchVariant>;
 export function torchSyncArgs(variant: SelectedTorchVariant): string[];
 export function cudaOnlyPackages(lockText: string): string[];
-export function windowsRocmSyncArgs(lockText: string): string[];
 export const LEGACY_CUDA_MIN_CC: number;
 export const LEGACY_CUDA_MAX_CC: number;
 export const LEGACY_CUDA_MIN_DRIVER: number;

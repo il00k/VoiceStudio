@@ -78,7 +78,7 @@ setup](../electron/README.md).
 
 For screenshots, use the maintained Electron capture script described in
 [README media](../docs/media/electron/README.md). To share a runnable app, build the
-AppImage and deb with `bun run dist`; source users should clone the
+AppImage with `bun run dist`; source users should clone the
 repository with its lockfiles and follow the setup commands above.
 
 CPU-only Linux hosts automatically select CPU wheels; see
@@ -625,7 +625,7 @@ test-only PR.
   or unknown merge state cannot supply that fallback; an empty result alone never
   authorizes repository-wide cleanup.
 - **Linux parity (hard rule):** anything that ships in default mode must
-  behave identically in the AppImage, the deb, a source install and Docker.
+  behave identically in the AppImage, a source install and Docker.
   Form-specific *implementation* is fine; divergent *default behavior* is a P0.
   Features that work in only one form go behind an explicit opt-in (Settings toggle, env
   var, or CLI flag).

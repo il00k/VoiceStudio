@@ -10,7 +10,6 @@ import { fileURLToPath } from 'node:url';
 import { packageNativeHelper } from './native-helper-build.mjs';
 import { packageCli } from './cli-bundle.mjs';
 import { packageSpeechWorker } from './asr-bundle.mjs';
-import { debMaintainerScripts } from './packaging/deb-scripts.mjs';
 import { assertBundleSymlinks } from './packaging/bundle-symlinks.mjs';
 import { finalizeOmnivoiceTts, omnivoiceTtsResources } from './omnivoice-tts-bundle.mjs';
 import { APP_ID, PRODUCT_NAME } from '../config/app-config.mjs';
@@ -41,7 +40,7 @@ const updateUrl = 'https://github.com/debpalash/VoiceStudio/releases/latest/down
 
 export function distributionPackaging() {
   return {
-    linuxTargets: ['AppImage', 'deb'],
+    linuxTargets: ['AppImage'],
     linuxExecutableName: 'voicestudio',
     publish: {
       provider: 'generic',
@@ -149,16 +148,6 @@ export default {
     target: packaging.linuxTargets,
     ...(packaging.linuxExecutableName ? { executableName: packaging.linuxExecutableName } : {}),
     category: 'Audio',
-  },
-  deb: {
-    appArmorProfile: 'packaging/cli-apparmor-profile.tpl',
-    // Generated on first read, so importing this config stays side-effect free.
-    get afterInstall() {
-      return debMaintainerScripts().afterInstall;
-    },
-    get afterRemove() {
-      return debMaintainerScripts().afterRemove;
-    },
   },
   publish: packaging.publish,
 };
