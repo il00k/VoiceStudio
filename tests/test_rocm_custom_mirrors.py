@@ -28,14 +28,16 @@ def test_mirror_without_named_tail_keeps_indextts_upstream_torch(monkeypatch):
     assert args[args.index("--extra-index-url") + 1] == "https://mirror.example/simple"
 
 
-@pytest.mark.parametrize("engine", ["cosyvoice", "moss-tts-nano", "confucius4-tts"])
-def test_custom_mirror_does_not_override_engine_rocm_version(monkeypatch, engine):
+@pytest.mark.parametrize(("engine", "build"), [
+    ("cosyvoice", "2.10.0+rocm7.1"), ("moss-tts-nano", "2.7.0+rocm6.3"), ("confucius4-tts", "2.7.0+rocm6.3"),
+])
+def test_custom_mirror_does_not_override_engine_rocm_version(monkeypatch, engine, build):
     monkeypatch.setattr(si.sys, "platform", "linux")
     monkeypatch.setattr(si, "_host_family", lambda: "rocm")
     monkeypatch.setenv("OMNIVOICE_TORCH_INDEX", "https://mirror.example/whl/rocm6.4")
     args = si._spec_rocm_torch_args(si.get_spec(engine))
-    assert "torch==2.7.0+rocm6.3" in args
-    assert "torchaudio==2.7.0+rocm6.3" in args
+    assert f"torch=={build}" in args
+    assert f"torchaudio=={build}" in args
     assert args[args.index("--extra-index-url") + 1] == "https://mirror.example/whl/rocm6.4"
 
 

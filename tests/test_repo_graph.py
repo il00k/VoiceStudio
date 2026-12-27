@@ -65,8 +65,8 @@ def test_plan_ignores_generated_overlaps_and_contained_prs():
 
     overlaps, order = rg.plan([
         pr(1, "backend/a.py", conflicts=["backend/a.py"]),
-        pr(2, "backend/b.py", "mobile/contract/openapi.json"),
-        pr(3, "backend/c.py", "backend/b.py", "mobile/contract/openapi.json"),
+        pr(2, "backend/b.py", "electron/src/renderer/src/i18n/locales/en.json"),
+        pr(3, "backend/c.py", "backend/b.py", "electron/src/renderer/src/i18n/locales/en.json"),
         pr(4, "docs/x.md", draft=True),
         pr(5, "backend/b.py", inside=[3]),
     ])

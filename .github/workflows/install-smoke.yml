@@ -12,7 +12,6 @@ on:
   pull_request:
     paths:
       - 'scripts/install.sh'
-      - 'scripts/install.ps1'
       - 'scripts/setup-api.mjs'
       - 'scripts/setup.py'
       - 'scripts/cli_install_smoke.py'
@@ -30,8 +29,6 @@ on:
       - 'native/speech-recognition/**'
       - 'electron/cli-bundle.mjs'
       - 'electron/omnivoice-tts-bundle.mjs'
-      - 'electron/mas-runtime-bundle.mjs'
-      - 'electron/snap-template-payload.mjs'
       - 'electron/packaging/**'
       - 'electron/scripts/**'
       - 'electron/tests/*installer*'
@@ -61,7 +58,6 @@ on:
     branches: [main]
     paths:
       - 'scripts/install.sh'
-      - 'scripts/install.ps1'
       - 'scripts/setup-api.mjs'
       - 'scripts/setup.py'
       - 'scripts/cli_install_smoke.py'
@@ -79,8 +75,6 @@ on:
       - 'native/speech-recognition/**'
       - 'electron/cli-bundle.mjs'
       - 'electron/omnivoice-tts-bundle.mjs'
-      - 'electron/mas-runtime-bundle.mjs'
-      - 'electron/snap-template-payload.mjs'
       - 'electron/packaging/**'
       - 'electron/scripts/**'
       - 'electron/tests/*installer*'

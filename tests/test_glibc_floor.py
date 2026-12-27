@@ -42,13 +42,10 @@ def test_default_ceiling_is_the_snap_base():
 
 
 def test_linux_packaging_builds_on_jammy_and_runs_the_guard():
-    # ubuntu-22.04 ships glibc 2.35, the same as the Snap base core22.
-    release = (ROOT / ".github" / "workflows" / "electron-release.yml").read_text(encoding="utf-8")
-    snap = (ROOT / ".github" / "workflows" / "snap-store.yml").read_text(encoding="utf-8")
-    assert "- runner: ubuntu-22.04\n            platform: linux" in release
-    assert "runs-on: ubuntu-22.04" in snap.split("package:")[1].split("upload:")[0]
-    for text in (release, snap):
-        assert "scripts/check_glibc_floor.py" in text
+    # ubuntu-22.04 ships glibc 2.35.
+    build = (ROOT / ".github" / "workflows" / "electron-build.yml").read_text(encoding="utf-8")
+    assert "- runner: ubuntu-22.04\n            platform: linux" in build
+    assert "scripts/check_glibc_floor.py" in build
 
 
 def test_check_fails_when_objdump_cannot_inspect_an_elf(tmp_path, monkeypatch):
@@ -75,5 +72,5 @@ def test_bundled_gguf_runtime_builds_on_jammy_and_is_guarded():
     sdk = [s for s in job["steps"] if "install-vulkan-sdk-action@" in s.get("uses", "")]
     assert sdk and all("linux-x86_64" in s["if"] for s in sdk)
 
-    release = (ROOT / ".github" / "workflows" / "electron-release.yml").read_text(encoding="utf-8")
-    assert "linux-unpacked/resources/native electron/release/linux-unpacked/resources/bin" in release
+    package = (ROOT / ".github" / "workflows" / "electron-build.yml").read_text(encoding="utf-8")
+    assert "linux-unpacked/resources/native electron/release/linux-unpacked/resources/bin" in package

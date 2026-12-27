@@ -529,3 +529,31 @@ def test_prompt_clips_are_read_without_torchcodec(monkeypatch, tmp_path):
     soundfile.write(low, np.zeros(8000), 8000)
     with pytest.raises(ValueError, match="at least 16000"):
         sidecar._load_wav(str(low), 24000)
+
+
+def test_checkpoints_load_memory_mapped_and_onnx_without_its_arena(monkeypatch, tmp_path):
+    """Loading must not hold a second in-memory copy of each checkpoint."""
+    sidecar, _ = _load_sidecar(monkeypatch, tmp_path, [])
+    seen = []
+
+    class Options:
+        enable_cpu_mem_arena = True
+        enable_mem_pattern = True
+
+    ort = types.ModuleType("onnxruntime")
+    ort.SessionOptions = Options
+    ort.InferenceSession = lambda path, sess_options=None, **kw: seen.append(sess_options)
+    monkeypatch.setitem(sys.modules, "onnxruntime", ort)
+
+    checkpoint = tmp_path / "llm.pt"
+    torch.save({"w": torch.ones(8)}, checkpoint)
+    with sidecar._low_memory_load():
+        state = torch.load(str(checkpoint), map_location="cpu", weights_only=True)
+        ort.InferenceSession("tokenizer.onnx", sess_options=Options(), providers=["CPUExecutionProvider"])
+    with open("/proc/self/maps", encoding="utf-8") as maps:
+        assert str(checkpoint) in maps.read()  # file pages, not a heap copy
+    assert float(state["w"].sum()) == 8.0
+    assert not seen[0].enable_cpu_mem_arena and not seen[0].enable_mem_pattern
+    # Restored afterwards: other code keeps its own loading.
+    assert torch.load.__module__.startswith("torch")
+    assert sys.modules["onnxruntime"].InferenceSession.__name__ == "<lambda>"

@@ -80,10 +80,7 @@ def test_generated_config_is_git_ignored_and_excluded_from_web_and_preload_defin
 
 def test_release_artifact_jobs_receive_only_build_time_intake_credentials():
     import yaml
-    jobs = {"electron-release.yml": ["package"], "electron-build.yml": ["package"],
-        "mobile-release.yml": ["android", "ios"], "ios-testflight.yml": ["testflight"],
-        "android-play-internal.yml": ["play-internal"], "mac-app-store.yml": ["package"],
-        "microsoft-store.yml": ["package"], "snap-store.yml": ["package"]}
+    jobs = {"electron-build.yml": ["package"]}
     for filename, names in jobs.items():
         workflow = yaml.safe_load((ROOT / ".github/workflows" / filename).read_text(encoding="utf-8"))
         for name in names:

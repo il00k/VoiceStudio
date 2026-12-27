@@ -1830,8 +1830,8 @@ def test_rocm_args_never_reach_engines_without_a_known_torch(monkeypatch):
          "https://download.pytorch.org/whl/rocm7.2"),
         ("moss-tts-nano", "torch==2.7.0+rocm6.3", "torchaudio==2.7.0+rocm6.3",
          "https://download.pytorch.org/whl/rocm6.3"),
-        ("cosyvoice", "torch==2.7.0+rocm6.3", "torchaudio==2.7.0+rocm6.3",
-         "https://download.pytorch.org/whl/rocm6.3"),
+        ("cosyvoice", "torch==2.10.0+rocm7.1", "torchaudio==2.10.0+rocm7.1",
+         "https://download.pytorch.org/whl/rocm7.1"),
         ("confucius4-tts", "torch==2.7.0+rocm6.3", "torchaudio==2.7.0+rocm6.3",
          "https://download.pytorch.org/whl/rocm6.3"),
         ("indextts2", "torch==2.8.0+rocm6.4", "torchaudio==2.8.0+rocm6.4",
@@ -2671,7 +2671,7 @@ def test_deleting_never_changes_a_symlinked_interpreter_outside_the_tree(monkeyp
 # resolve on every retry (#4760: IndexTTS pins 2.8.*, the installer forced
 # the app's 2.10 ROCm stack).
 _UPSTREAM_TORCH_MINOR = {"indextts2": "2.8", "voxcpm2": "2.11",
-                         "cosyvoice": "2.7", "confucius4-tts": "2.7",
+                         "cosyvoice": "2.10", "confucius4-tts": "2.7",
                          "moss-tts-nano": "2.7"}
 
 

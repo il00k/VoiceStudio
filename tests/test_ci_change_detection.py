@@ -71,7 +71,6 @@ def test_the_step_uses_the_pipefail_shell():
     ["CHANGELOG.md", "docs/RELEASING.md", "README.md", "LICENSE-NOTICE.md"],   # edits only
     ["omnivoice/utils/text.py", "backend/core/config.py"],
     ["scripts/release.py", "tests/backend/api/test_x.py"],
-    ["mobile/android/app/build.gradle.kts", "mobile/contract/openapi.json"],
     [".github/ISSUE_TEMPLATE/bug.yml", "Makefile"],
     [".github/workflows/docker.yml", ".github/workflows/mobile.yml"],
     [".github/scripts/scam_guard.py", ".github/CONTRIBUTING.md"],
@@ -340,7 +339,6 @@ def _security_detect(rows, tmp_path, event="pull_request"):
 
 @pytest.mark.skipif(sys.platform == "win32", reason="needs a POSIX shell and grep -P")
 @pytest.mark.parametrize("rows,expected", [
-    ("modified\tdocs/a.md\nadded\tmobile/ios/App.swift", "code=false"),
     ("modified\tREADME.md", "code=false"),
     ("modified\tbackend/x.py\nmodified\tdocs/a.md", "code=true"),
     ("modified\telectron/src/a.ts", "code=true"),
@@ -362,16 +360,16 @@ DOCKER = yaml.safe_load((ROOT / ".github/workflows/docker.yml").read_text(encodi
 
 
 def test_docker_main_pushes_skip_docs_and_tests_but_keep_runtime_changes():
-    ignored = set(DOCKER[True]["push"]["paths-ignore"])
-    assert {"docs/**", "mobile/**", "changelog.d/**"} <= ignored
-    # Markdown and tests skip images by owner policy. Docker Hub text publishes
-    # separately; test_docker_workflow.py validates that lightweight trigger.
-    for path in ("README.md", "deploy/dockerhub-overview.md", "tests/test_api.py", "electron/tests/installer.test.mjs"):
-        assert any(_matches(path, pattern) for pattern in ignored), path
+    triggers = DOCKER[True]
+    paths = set(triggers["push"]["paths"])
+    assert set(triggers["pull_request"]["paths"]) == paths
+    for path in ("README.md", "docs/install/docker.md", "changelog.d/1.fixed.md", "CHANGELOG.md",
+                 "tests/test_api.py"):
+        assert not any(_matches(path, pattern) for pattern in paths), path
     for path in ("deploy/Dockerfile", "backend/main.py",
                  ".github/workflows/docker.yml", "pyproject.toml"):
-        assert not any(_matches(path, pattern) for pattern in ignored), path
-    assert "paths-ignore" not in (DOCKER[True].get("release") or {})
+        assert any(_matches(path, pattern) for pattern in paths), path
+    assert "release" not in triggers
 
 
 def _matches(path, pattern):

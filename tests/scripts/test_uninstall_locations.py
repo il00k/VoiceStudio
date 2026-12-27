@@ -1,4 +1,4 @@
-"""The uninstall scripts must find the Electron app's folders, not only the
+"""The uninstall script must find the Electron app's folders, not only the
 retired Tauri ones.
 
 The Electron shell keeps its managed Python runtime, window state, logs and
@@ -6,8 +6,7 @@ updater cache under its VoiceStudio app folder (app.getPath('userData'),
 electron/src/main/backend.ts). A script that only knew the Tauri identifier
 left gigabytes behind on every Electron uninstall.
 
-uninstall.sh runs for real against a throwaway HOME; uninstall.ps1 is pinned by
-static checks because PowerShell is not available on every CI platform.
+uninstall.sh runs for real against a throwaway HOME.
 """
 from __future__ import annotations
 
@@ -21,7 +20,6 @@ import pytest
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 SH = os.path.join(REPO, "scripts", "uninstall.sh")
-PS1 = os.path.join(REPO, "scripts", "uninstall.ps1")
 
 
 def _layout(tmp_path):
@@ -155,10 +153,9 @@ def test_sh_keeps_everything_when_the_list_of_earlier_folders_is_damaged(tmp_pat
     assert (root / "project").exists()
 
 
-def test_scripts_no_longer_cite_the_removed_tauri_backend():
-    for path in (SH, PS1):
-        with open(path, encoding="utf-8-sig") as handle:
-            assert "src-tauri" not in handle.read()
+def test_script_no_longer_cites_the_removed_tauri_backend():
+    with open(SH, encoding="utf-8") as handle:
+        assert "src-tauri" not in handle.read()
 
 
 @pytest.mark.skipif(sys.platform.startswith("win"), reason="bash script is macOS/Linux-only")
@@ -340,11 +337,9 @@ def test_sh_resolves_home_before_the_first_deletion(tmp_path):
     assert not app.exists(), "the app folder itself should still be removed"
 
 
-def test_both_scripts_check_a_target_before_removing_it():
+def test_the_script_checks_a_target_before_removing_it():
     with open(SH, encoding="utf-8") as handle:
         sh = handle.read()
-    with open(PS1, encoding="utf-8-sig") as handle:
-        ps1 = handle.read()
 
     assert "is_unsafe_delete_root() {" in sh
     assert "resolve_delete_target() {" in sh
@@ -367,32 +362,3 @@ def test_both_scripts_check_a_target_before_removing_it():
     assert sh.index('while [ "${t%/}" != "$t" ]') < sh.index('rm -rf -- "$t"')
     assert sh.index('is_unsafe_delete_root "$t"') < sh.index('rm -rf -- "$t"')
     assert sh.index('is_unsafe_delete_root "$MODELS_DIR"') < sh.index('rm -rf -- "$MODELS_DIR"')
-
-    assert "function Resolve-DeleteTarget" in ps1
-    assert "function Test-UnsafeDeleteRoot" in ps1
-    # The path that is validated is the path that is removed, resolved once through
-    # PowerShell's provider location.
-    assert "$target = Resolve-DeleteTarget $t" in ps1
-    assert "Test-UnsafeDeleteRoot $target" in ps1
-    assert "$modelsTarget = Resolve-DeleteTarget $modelsDir" in ps1
-    assert "Test-UnsafeDeleteRoot $modelsTarget" in ps1
-    assert ps1.index("Test-UnsafeDeleteRoot $target") < ps1.index("Remove-Item -LiteralPath $target")
-    assert ps1.index("Test-UnsafeDeleteRoot $modelsTarget") < ps1.index("Remove-Item -LiteralPath $modelsTarget")
-
-
-def test_ps1_targets_electron_folders_and_its_uninstaller():
-    with open(PS1, encoding="utf-8-sig") as handle:
-        text = handle.read()
-    assert "$electronAppName = 'VoiceStudio'" in text
-    assert "Join-Path $appData $electronAppName" in text
-    assert "$electronUpdaterCache = 'voicestudio-electron-updater'" in text
-    assert "runtime-location.json" in text and "$location.owned -eq $true" in text
-    assert "(Join-Path $root 'project') -PathType Container" in text
-    assert "'Uninstall VoiceStudio.exe'" in text
-    # App removal is refused before cleanup when the caller is elevated.
-    # Behavioral coverage lives in test_uninstall_elevation.py.
-    assert "if ($Yes -and $isElevated)" in text
-    assert "without administrator rights" in text
-    assert "Test-AdminOnlyWritable" not in text
-    # The legacy Tauri cleanup stays.
-    assert "$legacyIdentifier = 'com.debpalash.omnivoice-studio'" in text

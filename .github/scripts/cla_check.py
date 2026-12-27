@@ -97,7 +97,7 @@ HELD = {"drafted", "waiting"}
 OWES_RESTART = HELD | {"restarting"}
 AGENT_GUIDE_PATH = ".github/AGENT_PR_GUIDE.md"
 # Pull-request workflows whose heavy jobs ci_scope.py skips for an unsigned opener.
-GATED_WORKFLOWS = {"ci.yml", "mobile.yml", "security.yml", "install-smoke.yml",
+GATED_WORKFLOWS = {"ci.yml", "security.yml", "install-smoke.yml",
                    "cosyvoice-dependencies.yml", "nix.yml"}
 DRAFT_MUTATION = ("mutation($id: ID!) { convertPullRequestToDraft(input: {pullRequestId: $id}) "
                   "{ pullRequest { isDraft } } }")

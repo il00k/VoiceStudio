@@ -8,6 +8,7 @@ The scan covers the repository-root pages too (#2903). ``CHANGELOG.md`` and
 release deleted while the covered pages stayed clean. A released changelog
 entry is a historical record and is never repointed at a different file that
 happens to exist today — name the removed path as inline code instead.
+Released ``CHANGELOG.md`` sections are not scanned; only ``[Unreleased]`` is.
 """
 import re
 from collections import Counter
@@ -79,6 +80,8 @@ def test_relative_doc_links_resolve():
     broken = []
     for doc in _DOCS:
         for number, line in _prose_lines(doc):
+            if doc.name == "CHANGELOG.md" and line.startswith("## [") and not line.startswith("## [Unreleased]"):
+                break
             for target in _LINK.findall(line):
                 if re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*:", target):
                     continue  # external URL or mailto:

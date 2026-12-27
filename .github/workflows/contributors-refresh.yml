@@ -60,5 +60,5 @@ jobs:
           if [ -z "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
             gh pr create --base main --head "$BRANCH" \
               --title "chore(home): refresh contributor credits and avatars" \
-              --body "Weekly run of \`scripts/update_contributors.py\`: bundled Home contributor list and avatars (Electron, iOS, Android) plus the README Team rows. Close and reopen this PR to run CI, then review and merge by hand."
+              --body "Weekly run of \`scripts/update_contributors.py\`: bundled Home contributor list and avatars plus the README Team row. Close and reopen this PR to run CI, then review and merge by hand."
           fi

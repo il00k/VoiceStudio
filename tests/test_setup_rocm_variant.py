@@ -115,13 +115,12 @@ def test_rocm_swap_is_verified_in_a_fresh_interpreter(monkeypatch, capsys, setup
     assert "✓ ROCm wheels are now installed" not in out
 
 
-@pytest.mark.parametrize("plat, runs", [("linux", True), ("linux2", True), ("win32", False), ("darwin", False)])
+@pytest.mark.parametrize("plat, runs", [("linux", True), ("linux2", True)])
 def test_main_platform_gate(monkeypatch, setup_mod, plat, runs):
     monkeypatch.setattr(setup_mod.sys, "platform", plat)
     monkeypatch.setenv("OMNIVOICE_TORCH_VARIANT", "rocm")
     hits = []
     monkeypatch.setattr(setup_mod, "_ensure_rocm_torch", lambda: hits.append(1))
-    monkeypatch.setattr(setup_mod, "_ensure_vcredist_windows", lambda: None)
     monkeypatch.setattr(setup_mod.subprocess, "check_call", lambda *a, **k: 0)
     monkeypatch.setattr(setup_mod, "_find_compat_dir", lambda: None)
     setup_mod.main()

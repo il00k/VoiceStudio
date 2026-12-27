@@ -86,7 +86,6 @@ def _import_setup_script():
 def test_cudnn_compat_installs_only_after_positive_cuda_probe(probe, monkeypatch, tmp_path):
     setup = _import_setup_script()
     monkeypatch.setattr(setup.sys, "platform", "linux")
-    monkeypatch.setattr(setup, "_ensure_vcredist_windows", lambda *a, **k: None)
     monkeypatch.setattr(setup, "_ensure_rocm_torch", lambda *a, **k: None)
     monkeypatch.setattr(setup, "_find_compat_dir", lambda *a, **k: str(tmp_path / "compat"))
     monkeypatch.setattr(setup, "_count_cudnn8_libs", lambda *a, **k: 7)

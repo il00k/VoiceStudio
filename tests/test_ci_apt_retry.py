@@ -188,7 +188,7 @@ def _helper_fetch_steps():
     import yaml
 
     found = []
-    for name in ("electron-release", "electron-build", "snap-store", "install-smoke", "build-omnivoice-tts"):
+    for name in ("electron-build", "install-smoke", "build-omnivoice-tts"):
         doc = yaml.safe_load((GH / "workflows" / f"{name}.yml").read_text(encoding="utf-8"))
         steps = [
             (name, s.get("name", "?"), s["run"])
@@ -233,7 +233,7 @@ def _run_step(tmp_path, run, with_helper):
 @bash
 @pytest.mark.parametrize("with_helper", [True, False], ids=["helper-present", "helper-missing"])
 def test_workflows_that_build_older_refs_fetch_the_helper_when_missing(tmp_path, with_helper):
-    # electron-release/-build, snap-store, install-smoke and build-omnivoice-tts can
+    # electron-build, install-smoke and build-omnivoice-tts can
     # check out an older tag that predates apt-retry.sh; each step must fetch it from
     # the workflow's own commit and still run `install` with its packages.
     for i, (name, step, run) in enumerate(_helper_fetch_steps()):

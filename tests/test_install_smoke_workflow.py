@@ -23,7 +23,6 @@ BUILDER_CONFIG = ROOT / "electron" / "electron-builder.config.mjs"
 # the modules it imports, the bundled CLI and the backend entrypoint.
 REQUIRED_INPUTS = {
     "scripts/install.sh",
-    "scripts/install.ps1",
     "scripts/setup-api.mjs",
     "scripts/setup.py",
     "scripts/cli_install_smoke.py",
@@ -32,15 +31,12 @@ REQUIRED_INPUTS = {
     "uv.lock",
     "pyproject.toml",
     "config/**",
-    "store/**",
     "electron/build/**",
     "electron/package.json",
     "electron/electron-builder.config.mjs",
     "electron/native-helper-build.mjs",
     "electron/cli-bundle.mjs",
     "electron/omnivoice-tts-bundle.mjs",
-    "electron/mas-runtime-bundle.mjs",
-    "electron/snap-template-payload.mjs",
     "electron/packaging/**",
     "electron/scripts/**",
     "native/desktop-bridge/**",

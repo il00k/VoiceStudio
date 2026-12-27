@@ -36,10 +36,8 @@ _SKIP_DIRECTORIES = {
 _ALLOWED_PREFIXES = {
     "electron/src/renderer/src/i18n/": "The translation layer itself.",
     "docs/specs/": "Design specs quote localized product copy as examples.",
-    "docs/readme/": "Translated READMEs and their native language-switcher links.",
 }
 _ALLOWED_FILES = {
-    "mobile/contract/tts/zipvoice-lexicon.txt": "Pinned multilingual pronunciation data, not UI copy.",
     "README.md": "Presents translated project copy.",
     "docs/data_preparation.md": "Includes multilingual data examples.",
     "docs/voice-design.md": "Documents multilingual voice prompts.",

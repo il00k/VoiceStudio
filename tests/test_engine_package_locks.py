@@ -45,8 +45,20 @@ def test_the_list_matches_what_the_engine_installs(engine, host, flavour):
     assert ("torch" in builds) == (flavour != "default")
 
 
-def test_every_engine_has_a_list():
-    assert set(locks.LOCKED_ENGINES) == set(si.SPECS)
+def test_every_engine_has_a_list(monkeypatch):
+    import platform
+    import sys
+    from types import SimpleNamespace
+
+    import core.device_caps
+
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(platform, "machine", lambda: "x86_64")
+    monkeypatch.setattr(core.device_caps, "detect_host_caps", lambda: SimpleNamespace(family="cuda"))
+    monkeypatch.setattr(si, "_nvidia_compute_major", lambda: None)
+    linux = {engine for engine, spec in si.SPECS.items() if spec.host_supported()[0]}
+    assert "zonos3-small" not in linux
+    assert set(locks.LOCKED_ENGINES) == linux
 
 
 def test_no_list_is_left_behind():

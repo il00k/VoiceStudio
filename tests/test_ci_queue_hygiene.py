@@ -24,20 +24,12 @@ def test_ci_cancels_superseded_pr_runs_but_never_main_commits():
     assert concurrency["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}"
 
 
-def test_mobile_preserves_each_main_and_manual_validation():
-    concurrency = _load("mobile.yml")["concurrency"]
-    # A shared main group retains only one pending run even when cancellation
-    # is false. Each push/dispatch needs its own group; only PRs supersede.
-    assert concurrency["group"] == (
-        "mobile-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}"
-    )
-    assert concurrency["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}"
-
-
-def test_docker_cancels_only_older_main_pushes_never_releases_or_backfills():
-    concurrency = _load("docker.yml")["concurrency"]
-    assert "run_id" in concurrency["group"], "release/dispatch runs must get their own group"
-    assert "event_name == 'push'" in concurrency["cancel-in-progress"]
+def test_docker_cancels_only_superseded_builds_of_the_same_ref():
+    workflow = _load("docker.yml")
+    assert set(workflow[True]) == {"pull_request", "push", "workflow_dispatch"}
+    concurrency = workflow["concurrency"]
+    assert concurrency["group"] == "docker-${{ github.ref }}"
+    assert concurrency["cancel-in-progress"] is True
 
 
 def test_scam_guard_skips_bots_but_still_checks_every_human():
@@ -50,24 +42,8 @@ def test_scam_guard_skips_bots_but_still_checks_every_human():
 
 
 def test_other_pr_workflows_already_cancel_superseded_runs():
-    for name in ("security.yml", "commit-identity.yml", "mobile.yml"):
+    for name in ("security.yml", "commit-identity.yml"):
         assert _load(name)["concurrency"]["cancel-in-progress"], name
-
-
-def test_mobile_builds_on_pull_requests_only_for_mobile_changes():
-    """Locale and package.json edits must not start the 25-minute iOS and Android builds.
-
-    They reach the apps through generated files under mobile/, which
-    tests/test_mobile_contract.py (run by ci.yml) keeps in step; `main` still builds on them.
-    """
-    import yaml
-
-    workflow = yaml.safe_load((ROOT / ".github/workflows/mobile.yml").read_text(encoding="utf-8"))
-    triggers = workflow.get("on", workflow.get(True))
-    pr_paths = triggers["pull_request"]["paths"]
-    assert "mobile/**" in pr_paths
-    assert not [p for p in pr_paths if "locales" in p or p in ("package.json", "electron/src/shared/languages.json")]
-    assert any("locales" in p for p in triggers["push"]["paths"])
 
 
 def test_platform_smokes_run_beside_the_python_tests_not_after_them():

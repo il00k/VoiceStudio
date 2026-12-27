@@ -99,6 +99,8 @@ jobs:
           node scripts/embed-appimage-update.mjs
           node tests/packaging-contract.mjs --artifact
           node tests/update-package-contract.mjs --platform ${{ matrix.platform }} --arch ${{ matrix.arch }}
+      - name: Bundled native code must run on glibc 2.35 (Ubuntu 22.04)
+        run: python3 scripts/check_glibc_floor.py electron/release/linux-unpacked/resources/native electron/release/linux-unpacked/resources/bin
       - name: Packaged startup smoke test
         working-directory: electron
         run: |

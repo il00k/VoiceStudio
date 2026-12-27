@@ -20,14 +20,9 @@ REPO = Path(__file__).resolve().parents[1]
 WORKFLOWS = REPO / ".github" / "workflows"
 
 # What backend/engines/omnivoice_gguf/backend.py::_platform_slug() returns on
-# each installer target. Windows on ARM runs the emulated x64 Python runtime.
+# each installer target.
 EXPECTED_SLUG = {
     ("linux", "x64"): "linux-x86_64",
-    ("win32", "x64"): "windows-x86_64",
-    ("win32", "arm64"): "windows-x86_64",
-    ("darwin", "arm64"): "darwin-arm64",
-    # Intel Macs cannot run the local backend (docs/install/macos.md).
-    ("darwin", "x64"): "",
 }
 
 
@@ -54,9 +49,8 @@ def test_build_workflow_is_reusable_and_uploads_every_runtime_file():
         assert f'"{platform}":' in job["runs-on"]
 
 
-@pytest.mark.parametrize("name", ["electron-release.yml", "electron-build.yml"])
-def test_every_installer_job_packages_the_runtime_its_backend_resolves(name):
-    wf = _workflow(name)
+def test_every_installer_job_packages_the_runtime_its_backend_resolves():
+    wf = _workflow("electron-build.yml")
     build = wf["jobs"]["omnivoice-tts"]
     assert build["uses"] == "./.github/workflows/build-omnivoice-tts.yml"
     assert build["with"]["desktop"] == "true"
@@ -74,11 +68,6 @@ def test_every_installer_job_packages_the_runtime_its_backend_resolves(name):
     assert stage["with"]["path"] == "electron/build/omnivoice-tts"
     # Staged before the packaging contract first runs (check:electron).
     assert steps.index("Stage the OmniVoice GGUF runtime") < steps.index("Validate and build Electron")
-
-
-def test_release_builds_the_runtime_from_the_release_ref():
-    build = _workflow("electron-release.yml")["jobs"]["omnivoice-tts"]
-    assert "release_tag" in build["with"]["ref"]
 
 
 def test_packaged_layout_matches_the_backend_lookup(monkeypatch):

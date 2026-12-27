@@ -55,8 +55,6 @@ def test_offline_install_command_matches_the_pinned_pair():
     for name in CPU_PAIR:
         assert name in doc
     assert "--cache-dir" in doc
-    # The Windows default the app redirects to, spelled out for PowerShell.
-    assert r"$env:LOCALAPPDATA\OmniVoice\hf_cache" in doc
 
 
 def test_install_hint_does_not_duplicate_the_pin():

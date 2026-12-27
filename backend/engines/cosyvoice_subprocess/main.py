@@ -209,6 +209,39 @@ def _repair_qwen_cache(model):
     encoder.forward_one_step = forward_one_step
 
 
+@contextlib.contextmanager
+def _low_memory_load():
+    """Read checkpoints without a second in-memory copy.
+
+    Upstream's ``torch.load`` copies each whole state dict into memory beside
+    the parameters it is loaded into (1.9 GB for llm.pt, 1.3 GB for flow.pt).
+    Memory-mapped, the dict is file pages the kernel can drop once copied.
+    ONNX Runtime's CPU arena otherwise holds the speech tokenizer's
+    initializers a second time.
+    """
+    import onnxruntime  # noqa: PLC0415
+    import torch  # noqa: PLC0415
+
+    load, session = torch.load, onnxruntime.InferenceSession
+
+    def mapped(f, *args, **kwargs):
+        if isinstance(f, (str, os.PathLike)) and "mmap" not in kwargs:
+            kwargs["mmap"] = True
+        return load(f, *args, **kwargs)
+
+    def lean(path, sess_options=None, *args, **kwargs):
+        sess_options = sess_options or onnxruntime.SessionOptions()
+        sess_options.enable_cpu_mem_arena = False
+        sess_options.enable_mem_pattern = False
+        return session(path, sess_options, *args, **kwargs)
+
+    torch.load, onnxruntime.InferenceSession = mapped, lean
+    try:
+        yield
+    finally:
+        torch.load, onnxruntime.InferenceSession = load, session
+
+
 def _model_proof(folder: str) -> dict:
     """Which model files are on disk now, or {} when that cannot be proven.
 
@@ -273,7 +306,7 @@ def _load_model(stdout):
         frontend.load_wav = _load_wav
 
         before = _model_proof(model_dir)
-        with _qwen_full_precision_load():
+        with _qwen_full_precision_load(), _low_memory_load():
             model = AutoModel(model_dir=model_dir)
         # Files that changed while they were being read prove nothing.
         _LOADED_PROOF = before if before == _model_proof(model_dir) else {}

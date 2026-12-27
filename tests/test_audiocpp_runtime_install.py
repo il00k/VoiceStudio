@@ -184,7 +184,9 @@ def test_documented_runtime_checksums_match_the_pins():
         encoding="utf-8"
     )
     assert f"releases/tag/{bootstrap.VERSION})" in doc
-    for filename, digest in bootstrap._ASSETS.values():
+    linux = {slug: asset for slug, asset in bootstrap._ASSETS.items() if slug.startswith("linux-")}
+    assert linux
+    for filename, digest in linux.values():
         assert f"| `{filename}` | `{digest}` |" in doc
 
 

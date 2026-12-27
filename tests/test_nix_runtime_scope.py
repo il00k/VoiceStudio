@@ -118,7 +118,7 @@ def test_nix_scope_keeps_existing_cla_hold(tmp_path: Path) -> None:
     assert calls == []
 
 
-@pytest.mark.parametrize('path', ['mobile/android/app/src/main/Example.kt', '.github/workflows/docs-drift.yml'])
+@pytest.mark.parametrize('path', ['.github/workflows/docs-drift.yml'])
 def test_nix_merge_group_keeps_package_exclusions(tmp_path: Path, path: str) -> None:
     values, _, _ = _scope(tmp_path, [{'status': 'modified', 'filename': path}], event='merge_group')
     assert values['run'] == 'false'
