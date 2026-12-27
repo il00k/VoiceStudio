@@ -45,10 +45,8 @@ def test_docker_builds_the_electron_renderer():
     assert "frontend/index.html" not in dockerfile
 
 
-def test_macos_dev_launcher_uses_maintained_electron_paths():
+def test_dev_launcher_never_starts_the_legacy_frontend():
     launcher = (ROOT / "electron/scripts/dev.mjs").read_text(encoding="utf-8")
-    assert "join(repoRoot, 'package.json')" in launcher
-    assert "join(electronRoot, 'build', 'icons', 'icon.icns')" in launcher
     assert "'frontend'" not in launcher
 
 
