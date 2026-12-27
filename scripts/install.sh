@@ -6,7 +6,7 @@ die() { printf 'VoiceStudio: %s\n' "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
 usage() {
     cat <<'HELP'
-VoiceStudio Electron installer (macOS / Linux)
+VoiceStudio Electron installer (Linux)
 
   curl -fsSL https://voicestudio.sh/install | sh
   curl -fsSL https://voicestudio.sh/install | sh -s -- --version X.Y.Z
@@ -49,22 +49,15 @@ valid_version() {
     printf '%s\n' "$1" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9]+([.-][A-Za-z0-9]+)*)?$'
 }
 [ -z "$VS_VERSION" ] || valid_version "$VS_VERSION" || die 'Invalid version; use X.Y.Z or X.Y.Z-prerelease'
-case "$(uname -s)" in
-    Darwin) OS=mac ;;
-    Linux) OS=linux ;;
-    *) die 'This shell installer supports macOS and Linux. On Windows, use the Electron .exe from GitHub Releases.' ;;
-esac
-if [ "$OS" = mac ]; then
-    PATH="$PATH:/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support"
-    export PATH
-fi
+[ "$(uname -s)" = Linux ] || die 'This build supports Linux only.'
+OS=linux
 if [ -n "${VOICESTUDIO_INSTALL_DIR:-}" ]; then
     case "$VOICESTUDIO_INSTALL_DIR" in /*) ;; *) die 'Install directory must be absolute';; esac
     [ -d "$VOICESTUDIO_INSTALL_DIR" ] && [ -w "$VOICESTUDIO_INSTALL_DIR" ] || die 'Custom install directory must exist and be writable.'
 fi
 require_closed() {
-    if have pgrep && { pgrep -f '/VoiceStudio[.]app/Contents/MacOS/VoiceStudio([[:space:]]|$)' >/dev/null 2>&1 || pgrep -x VoiceStudio >/dev/null 2>&1 || pgrep -f '(^|/)voicestudio-(electron|desktop)([[:space:]]|$)' >/dev/null 2>&1; }; then
-        die 'Quit VoiceStudio completely (macOS: Command-Q), then run this command again. No app files were changed.'
+    if have pgrep && { pgrep -x VoiceStudio >/dev/null 2>&1 || pgrep -f '(^|/)voicestudio-(electron|desktop)([[:space:]]|$)' >/dev/null 2>&1; }; then
+        die 'Quit VoiceStudio completely, then run this command again. No app files were changed.'
     fi
 }
 require_closed
@@ -75,27 +68,13 @@ if [ "$UNINSTALL" = 1 ]; then
         target=$1
         [ -e "$target" ] || [ -L "$target" ] || return 0
         [ ! -L "$target" ] || die "Refusing symlink: $target"
-        if [ "$OS" = mac ]; then
-            [ -f "$target/Contents/Resources/app.asar" ] || die "Not an Electron app: $target"
-        else
-            [ -f "$target" ] || die "Not an AppImage file: $target"
-        fi
-        if [ "$OS" = mac ]; then
-            # Hidden .app backups inside Applications still appear in Launchpad.
-            # Trash keeps recovery possible without leaving a launchable duplicate.
-            mkdir -p "$HOME/.Trash"
-            recovery=$(mktemp -d "$HOME/.Trash/VoiceStudio-uninstalled.XXXXXXXX")
-            # lsregister may return -10814 even after removing a stale record.
-            # Moving to Trash is still required to prevent rediscovery.
-            lsregister -u "$target" || printf 'Warning: macOS could not refresh the old registration; moving the app to Trash.\n' >&2
-        else
-            recovery=$(mktemp -d "$(dirname "$target")/.voicestudio-uninstalled.XXXXXXXX")
-        fi
+        [ -f "$target" ] || die "Not an AppImage file: $target"
+        recovery=$(mktemp -d "$(dirname "$target")/.voicestudio-uninstalled.XXXXXXXX")
         mv "$target" "$recovery/" || die "Could not remove $target; check permissions."
         command_path="$HOME/.local/bin/voicestudio"
         if [ -L "$command_path" ]; then
             command_target=$(readlink "$command_path")
-            if [ "$command_target" = "$target" ] || [ "$command_target" = "$target/Contents/Resources/cli/voicestudio" ]; then
+            if [ "$command_target" = "$target" ]; then
                 rm "$command_path"
             fi
         fi
@@ -104,11 +83,7 @@ if [ "$UNINSTALL" = 1 ]; then
     printf 'Quit VoiceStudio before uninstalling.\n'
     if [ -n "${VOICESTUDIO_INSTALL_DIR:-}" ]; then
         case "$VOICESTUDIO_INSTALL_DIR" in /*) ;; *) die 'Install directory must be absolute';; esac
-        if [ "$OS" = mac ]; then remove_app "$VOICESTUDIO_INSTALL_DIR/VoiceStudio.app";
-        else remove_app "$VOICESTUDIO_INSTALL_DIR/VoiceStudio"; fi
-    elif [ "$OS" = mac ]; then
-        remove_app /Applications/VoiceStudio.app
-        remove_app "$HOME/Applications/VoiceStudio.app"
+        remove_app "$VOICESTUDIO_INSTALL_DIR/VoiceStudio"
     else
         remove_app "$HOME/.local/bin/VoiceStudio"
     fi
@@ -121,20 +96,12 @@ case "$(uname -m)" in
     x86_64|amd64) ARCH=x64 ;;
     *) die 'Unsupported processor architecture.' ;;
 esac
-if [ "$OS" = mac ] && [ "$ARCH" = x64 ] && [ "$(sysctl -in hw.optional.arm64 2>/dev/null || true)" = 1 ]; then
-    ARCH=arm64
-    [ "$MODE" != main ] || die 'Run --main from a native Apple Silicon terminal, not Rosetta.'
-fi
-[ "$OS-$ARCH" != linux-arm64 ] || die 'Linux arm64 Electron packages are not supported yet.'
+[ "$ARCH" != arm64 ] || die 'Linux arm64 Electron packages are not supported yet.'
 
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/voicestudio-install.XXXXXXXX")
-MOUNT=
 STAGED=
-BACKUP=
 DEST=
 cleanup() {
-    if [ -n "$MOUNT" ]; then hdiutil detach "$MOUNT" -quiet >/dev/null 2>&1 || true; fi
-    if [ -n "$BACKUP" ] && [ -e "$BACKUP" ] && [ ! -e "$DEST" ]; then mv "$BACKUP" "$DEST"; fi
     if [ -n "$STAGED" ] && [ -d "$STAGED" ]; then rm -rf "$STAGED"; fi
     rm -rf "$WORK"
 }
@@ -166,7 +133,7 @@ install_command() {
     command_path="$HOME/.local/bin/voicestudio"
     mkdir -p "$HOME/.local/bin"
     # The installer owns only this symlink; the command implementation lives in the package.
-    # On a case-insensitive filesystem (macOS, Windows, casefolded ext4)
+    # On a case-insensitive filesystem (such as casefolded ext4)
     # ~/.local/bin/voicestudio IS ~/.local/bin/VoiceStudio: the AppImage, whose
     # entry point is this command. Linking there would replace the app with a
     # link to itself.
@@ -196,61 +163,22 @@ COMMAND_PATH
 
 install_app() {
     require_closed
-    if [ "$OS" = mac ]; then
-        DEST_DIR=${VOICESTUDIO_INSTALL_DIR:-/Applications}
-        if [ ! -w "$DEST_DIR" ]; then DEST_DIR="$HOME/Applications"; mkdir -p "$DEST_DIR"; fi
-        DEST="$DEST_DIR/VoiceStudio.app"
-        STAGED=$(mktemp -d "$DEST_DIR/.voicestudio-install.XXXXXXXX")
-        # Copy and validate first, retaining the prior app until the copy succeeds.
-        ditto "$1" "$STAGED/VoiceStudio.app"
-        [ -f "$STAGED/VoiceStudio.app/Contents/Info.plist" ] || die 'Invalid application bundle.'
-        if [ -x "$STAGED/VoiceStudio.app/Contents/Resources/cli/voicestudio" ]; then
-            check_command_target "$DEST/Contents/Resources/cli/voicestudio"
-        fi
-        if [ -e "$DEST" ]; then
-            BACKUP="$STAGED/previous.app"
-            mv "$DEST" "$BACKUP"
-        fi
-        mv "$STAGED/VoiceStudio.app" "$DEST"
-        # Releases without a Developer ID are only ad-hoc signed, and some were
-        # shipped with a bundle signature that no longer matches (#2763, #2829,
-        # #2681), which macOS reports as "damaged". Clear any quarantine flag and
-        # repair an invalid signature in place; a valid or notarized app is left
-        # untouched. Both steps are best effort and never abort the install.
-        xattr -dr com.apple.quarantine "$DEST" >/dev/null 2>&1 || true
-        if have codesign && ! codesign --verify --deep --strict "$DEST" >/dev/null 2>&1; then
-            codesign --force --deep --sign - "$DEST" >/dev/null 2>&1 \
-                && printf 'Repaired the app signature locally (ad-hoc) so macOS opens it.\n' \
-                || printf 'Warning: could not repair the app signature; see docs/install/macos.md#gatekeeper-quarantine.\n' >&2
-        fi
-        lsregister -f "$DEST" || printf 'Warning: macOS registration failed; open the installed app directly.\n' >&2
-        if [ -x "$DEST/Contents/Resources/cli/voicestudio" ]; then
-            install_command "$DEST/Contents/Resources/cli/voicestudio"
-        fi
-    else
-        DEST_DIR=${VOICESTUDIO_INSTALL_DIR:-"$HOME/.local/bin"}
-        mkdir -p "$DEST_DIR"
-        DEST="$DEST_DIR/VoiceStudio"
-        check_command_target "$DEST"
-        STAGED=$(mktemp -d "$DEST_DIR/.voicestudio-install.XXXXXXXX")
-        cp "$1" "$STAGED/VoiceStudio"
-        chmod +x "$STAGED/VoiceStudio"
-        mv -f "$STAGED/VoiceStudio" "$DEST"
-        install_command "$DEST"
-    fi
+    DEST_DIR=${VOICESTUDIO_INSTALL_DIR:-"$HOME/.local/bin"}
+    mkdir -p "$DEST_DIR"
+    DEST="$DEST_DIR/VoiceStudio"
+    check_command_target "$DEST"
+    STAGED=$(mktemp -d "$DEST_DIR/.voicestudio-install.XXXXXXXX")
+    cp "$1" "$STAGED/VoiceStudio"
+    chmod +x "$STAGED/VoiceStudio"
+    mv -f "$STAGED/VoiceStudio" "$DEST"
+    install_command "$DEST"
     printf 'Installed Electron: %s\n' "$DEST"
     printf 'Open VoiceStudio to configure its local backend and choose models. Existing data is preserved.\n'
-    if [ "$OS" = mac ]; then printf 'Launch the installed app: open "%s"\n' "$DEST"; fi
-    if [ "$OS" = mac ] && [ "$ARCH" = x64 ]; then
-        printf 'Note: this is an Intel Mac. The app UI runs, but the local backend needs Apple Silicon; connect to a backend on another machine (docs/install/macos.md).\n'
-    fi
 }
 
 if [ "$MODE" = main ]; then
     for tool in git node bun cargo uv; do have "$tool" || die "Main builds require $tool; see the source-build prerequisites in README."; done
-    if [ "$OS" = linux ]; then
-        for tool in readelf zsyncmake; do have "$tool" || die "Linux main builds require $tool; install binutils and zsync (see docs/install/script.md)."; done
-    fi
+    for tool in readelf zsyncmake; do have "$tool" || die "Linux main builds require $tool; install binutils and zsync (see docs/install/script.md)."; done
     node -e 'if (Number(process.versions.node.split(".")[0]) < 22) process.exit(1)' || die 'Node.js 22 or newer is required.'
     printf 'Building and installing Electron from main (this may take several minutes).\n'
     # Never pull into, reset, or build from an existing user checkout.
@@ -261,7 +189,6 @@ if [ "$MODE" = main ]; then
         bun install --frozen-lockfile
         # Packaging includes the backend and builds its Rust native helper.
         # Backend setup is performed by the installed app on first launch.
-        export CSC_IDENTITY_AUTO_DISCOVERY=false
         cd electron
         bun run build
         bun run build:web
@@ -269,7 +196,7 @@ if [ "$MODE" = main ]; then
         # Invoke the builder directly: bun appends flags to the last command
         # in a chained package script, not necessarily to electron-builder.
         bun run electron-builder --config electron-builder.config.mjs --publish never --"$OS" --"$ARCH"
-        if [ "$OS" = linux ]; then node scripts/embed-appimage-update.mjs; fi
+        node scripts/embed-appimage-update.mjs
         node tests/update-package-contract.mjs
     )
     VS_VERSION=$(node -p 'require(process.argv[1]).version' "$WORK/source/package.json")
@@ -291,10 +218,7 @@ case "$VS_VERSION" in
     0.[0-4].*|0.5.[0-6]|0.5.[0-6]-*|0.5.7-beta.[1-3]) ASSET_PREFIX=VoiceStudio-Electron ;;
     *) ASSET_PREFIX=VoiceStudio ;;
 esac
-case "$OS" in
-    mac) ASSET="$ASSET_PREFIX-$VS_VERSION-mac-$ARCH.dmg" ;;
-    linux) ASSET="$ASSET_PREFIX-$VS_VERSION-linux-x64.AppImage" ;;
-esac
+ASSET="$ASSET_PREFIX-$VS_VERSION-linux-x64.AppImage"
 PACKAGE="$PACKAGE_DIR/$ASSET"
 if [ "$MODE" = binary ]; then
     BASE="$RELEASES/download/v$VS_VERSION"
@@ -310,12 +234,4 @@ if [ "$MODE" = binary ]; then
     printf 'Checksum verified.\n'
 fi
 [ -f "$PACKAGE" ] || die "Expected Electron package not found: $PACKAGE"
-if [ "$OS" = mac ]; then
-    MOUNT="$WORK/mount"
-    mkdir "$MOUNT"
-    hdiutil attach -readonly -nobrowse -mountpoint "$MOUNT" "$PACKAGE" >/dev/null || die "Could not open the disk image $ASSET (checksum was verified). Free some disk space and retry."
-    [ -d "$MOUNT/VoiceStudio.app" ] || die 'VoiceStudio.app is missing from the disk image.'
-    install_app "$MOUNT/VoiceStudio.app"
-else
-    install_app "$PACKAGE"
-fi
+install_app "$PACKAGE"

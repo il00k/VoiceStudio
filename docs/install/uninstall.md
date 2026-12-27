@@ -20,7 +20,7 @@ The Electron build finishes deletion through its signed desktop helper after the
 window exits, because Chromium keeps parts of its profile directory locked while
 the app is open. The same ownership checks and model-cache opt-in still apply.
 
-This is the right path if you installed the **AppImage or .deb** —
+This is the right path if you installed the **AppImage** —
 you don't have the repo, so the script below isn't available to you.
 
 > **You may not need to uninstall.** Right above it, **Reset & remove** does the
@@ -104,7 +104,7 @@ Four kinds of data, in up to four locations:
 | **App data** (voices, projects, DB, generated audio, sidecar engines, logs) | small–GBs | Your voice profiles and history live here. |
 | **App folder** (window state, update settings, desktop logs, updater cache) | tiny | Desktop-shell state. |
 
-### Linux (AppImage / .deb)
+### Linux (AppImage)
 
 ```
 ~/.omnivoice/                                 ← app data (voices, projects, omnivoice.db, outputs, omnivoice.log)
@@ -161,11 +161,6 @@ normal package step:
   your menu (e.g. with AppImageLauncher or a hand-written `.desktop` file),
   also remove `~/.local/share/applications/*voicestudio*.desktop` (or `*omnivoice*.desktop` from an older install) and any icon
   under `~/.local/share/icons/`.
-- **.deb:** `sudo apt remove voicestudio-electron` (this removes the
-  program; your data folders above are user data and are left in place —
-  delete them with the script or by hand). An older Tauri-era package may also
-  be installed: `sudo apt remove voicestudio`, or `omnivoice-studio` from before
-  the rename — they are separate packages.
 
 ## Reinstalling later
 

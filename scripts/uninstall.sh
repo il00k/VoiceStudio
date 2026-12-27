@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# VoiceStudio — clean uninstaller (macOS + Linux).
+# VoiceStudio — clean uninstaller (Linux).
 #
 # Finds every folder VoiceStudio wrote (app data, the managed Python env, config,
 # logs) and — separately, because it's a SHARED cache — the Hugging Face model
@@ -55,18 +55,6 @@ legacy_config=()
 logs_extra=()
 models_default=""
 case "$OS" in
-  Darwin)
-    data_default="$HOME/Library/Application Support/OmniVoice"
-    electron_user_data="$HOME/Library/Application Support/$ELECTRON_APP_NAME"
-    legacy_config=("$HOME/Library/Application Support/$LEGACY_IDENTIFIER")
-    logs_extra=(
-      "$HOME/Library/Logs/$ELECTRON_APP_NAME"
-      "$HOME/Library/Caches/$ELECTRON_UPDATER_CACHE"
-      "$HOME/Library/Logs/OmniVoice"
-      "$HOME/Library/Logs/$LEGACY_IDENTIFIER"
-    )
-    models_default="$HOME/.cache/huggingface"
-    ;;
   Linux)
     data_default="$HOME/.omnivoice"
     # Electron keeps its logs inside the app folder on Linux.
@@ -83,7 +71,7 @@ case "$OS" in
     models_default="$HOME/.cache/huggingface"
     ;;
   *)
-    echo "This script supports macOS and Linux. On Windows use scripts/uninstall.ps1." >&2
+    echo "This build supports Linux only." >&2
     exit 1 ;;
 esac
 
@@ -159,20 +147,11 @@ if [ "$REMOVE_APP" -eq 1 ]; then
   if [ -L "$command_path" ]; then
     command_target="$(readlink "$command_path")"
     case "$command_target" in
-      "$HOME/.local/bin/VoiceStudio"|"/Applications/VoiceStudio.app/Contents/Resources/cli/voicestudio"|"$HOME/Applications/VoiceStudio.app/Contents/Resources/cli/voicestudio")
+      "$HOME/.local/bin/VoiceStudio")
         app_targets+=("$command_path") ;;
     esac
   fi
-  case "$OS" in
-    Darwin)
-      for app_dir in "/Applications/VoiceStudio.app" "$HOME/Applications/VoiceStudio.app"; do
-        [ -e "$app_dir" ] && app_targets+=("$app_dir")
-      done
-      ;;
-    Linux)
-      [ -e "$HOME/.local/bin/VoiceStudio" ] && app_targets+=("$HOME/.local/bin/VoiceStudio")
-      ;;
-  esac
+  [ -e "$HOME/.local/bin/VoiceStudio" ] && app_targets+=("$HOME/.local/bin/VoiceStudio")
 fi
 
 [ -e "$DATA_DIR" ] && app_targets+=("$DATA_DIR")
@@ -313,7 +292,7 @@ resolve_delete_target() {
 # An override can name any folder (OMNIVOICE_DATA_DIR=$HOME is enough), so every
 # deletion target is checked first. These shapes are never a VoiceStudio folder:
 # the filesystem root, the home directory, and any parent of home — removing
-# /home, /Users or "$HOME/.." takes unrelated data with it.
+# /home or "$HOME/.." takes unrelated data with it.
 #
 # Home is resolved once, before the first deletion, because a deleted app folder can
 # hold the symlink that named it; resolving it per call would compare the remaining
@@ -375,5 +354,4 @@ fi
 
 echo
 echo "Done — removed $deleted folder(s)."
-echo "To remove the app itself, see docs/install/uninstall.md (drag to Trash /"
-echo "Add-or-remove-programs / delete the .AppImage)."
+echo "To remove the app itself, see docs/install/uninstall.md (delete the .AppImage)."

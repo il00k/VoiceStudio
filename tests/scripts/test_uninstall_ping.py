@@ -28,7 +28,7 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 SH = os.path.join(REPO, "scripts", "uninstall.sh")
 
 pytestmark = pytest.mark.skipif(
-    sys.platform.startswith("win"), reason="bash script is macOS/Linux-only"
+    not sys.platform.startswith("linux"), reason="bash script is Linux-only"
 )
 
 
@@ -52,7 +52,7 @@ def _run(tmp_path, *args, consented=True, with_info=True):
                     "policy": "opt-in",
                     "profile_id": "install_11111111222233334444555555555555",
                     "app_version": "0.3.23",
-                    "platform": "macos",
+                    "platform": "linux",
                 },
                 indent=2,
             )

@@ -147,7 +147,7 @@ server, run a backend yourself and pass `--url`.
 For a downloaded AppImage, the app links `~/.local/bin/voicestudio` when
 it starts. On the first launch, if new terminals would not find `~/.local/bin`,
 it also adds a marked block (`# VoiceStudio terminal command`) to your shell
-profiles, as the deb puts the command on PATH itself. It does this once: if you remove the block, it stays removed, and
+profiles. It does this once: if you remove the block, it stays removed, and
 **Settings → General → Terminal command → Add to terminal** adds it back.
 
 For older AppImages, the first metadata read extracts the application's manifest.

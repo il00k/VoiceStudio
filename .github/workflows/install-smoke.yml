@@ -170,13 +170,13 @@ jobs:
         run: node --test tests/shell-installer.test.mjs
       # Real uv, in temporary tool and config directories: the bundled command is
       # installed, replaces an existing desktop wrapper, and keeps its environment.
-      - name: Command installation and launcher migration (macOS/Linux)
+      - name: Command installation and launcher migration
         if: runner.os != 'Windows'
         run: python3 scripts/cli_install_smoke.py
-      - name: Install latest release (macOS/Linux)
+      - name: Install latest release
         if: runner.os != 'Windows'
         run: sh scripts/install.sh
-      - name: Build and install main (macOS/Linux)
+      - name: Build and install main
         if: runner.os != 'Windows'
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
@@ -189,17 +189,9 @@ jobs:
             export GIT_CONFIG_VALUE_0=https://github.com/debpalash/VoiceStudio.git
           fi
           sh scripts/install.sh --main
-      - name: Verify and uninstall Electron (macOS/Linux)
+      - name: Verify and uninstall Electron
         if: runner.os != 'Windows'
         run: |
-          if [ "$(uname)" = Darwin ]; then
-            test -f /Applications/VoiceStudio.app/Contents/Resources/app.asar
-          else
-            test -x "$HOME/.local/bin/VoiceStudio"
-          fi
+          test -x "$HOME/.local/bin/VoiceStudio"
           sh scripts/install.sh --uninstall
-          if [ "$(uname)" = Darwin ]; then
-            test ! -e /Applications/VoiceStudio.app
-          else
-            test ! -e "$HOME/.local/bin/VoiceStudio"
-          fi
+          test ! -e "$HOME/.local/bin/VoiceStudio"

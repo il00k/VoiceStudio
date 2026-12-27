@@ -72,8 +72,8 @@ def test_home_keeps_creation_actions_with_open_source_heading():
 
 def test_install_smoke_builds_the_pull_request_checkout():
     workflow = (ROOT / ".github/workflows/install-smoke.yml").read_text(encoding="utf-8")
-    step = workflow.split("- name: Build and install main (macOS/Linux)", 1)[1].split(
-        "- name: Verify and uninstall Electron (macOS/Linux)", 1
+    step = workflow.split("- name: Build and install main", 1)[1].split(
+        "- name: Verify and uninstall Electron", 1
     )[0]
     assert 'if [ "$GITHUB_EVENT_NAME" = pull_request ]' in step
     assert '"$RUNNER_OS" = Linux' not in step

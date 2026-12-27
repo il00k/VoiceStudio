@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import json
 import os
-import platform
 import subprocess
 import sys
 
@@ -24,14 +23,9 @@ SH = os.path.join(REPO, "scripts", "uninstall.sh")
 
 def _layout(tmp_path):
     home = tmp_path / "home"
-    if platform.system() == "Darwin":
-        user_data = home / "Library/Application Support/VoiceStudio"
-        logs = home / "Library/Logs/VoiceStudio"
-        legacy = home / "Library/Application Support/com.debpalash.omnivoice-studio"
-    else:
-        user_data = home / ".config/VoiceStudio"
-        logs = user_data / "logs"
-        legacy = home / ".local/share/com.debpalash.omnivoice-studio"
+    user_data = home / ".config/VoiceStudio"
+    logs = user_data / "logs"
+    legacy = home / ".local/share/com.debpalash.omnivoice-studio"
     for path in (user_data / "runtime/project/.venv", logs, legacy / "project"):
         path.mkdir(parents=True, exist_ok=True)
     return home, user_data, logs, legacy
@@ -56,7 +50,7 @@ def _run(tmp_path, home, *args, data_dir=None, cache_dir=None, cwd=None, extra_e
     )
 
 
-@pytest.mark.skipif(sys.platform.startswith("win"), reason="bash script is macOS/Linux-only")
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="bash script is Linux-only")
 def test_sh_removes_electron_and_legacy_tauri_folders(tmp_path):
     home, user_data, logs, legacy = _layout(tmp_path)
     owned = tmp_path / "fast-disk" / "VoiceStudio"
@@ -77,7 +71,7 @@ def test_sh_removes_electron_and_legacy_tauri_folders(tmp_path):
     assert not logs.exists()
 
 
-@pytest.mark.skipif(sys.platform.startswith("win"), reason="bash script is macOS/Linux-only")
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="bash script is Linux-only")
 @pytest.mark.parametrize(
     "location",
     [
@@ -99,7 +93,7 @@ def test_sh_keeps_runtime_roots_the_app_does_not_own(tmp_path, location):
     assert not user_data.exists()
 
 
-@pytest.mark.skipif(sys.platform.startswith("win"), reason="bash script is macOS/Linux-only")
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="bash script is Linux-only")
 @pytest.mark.parametrize("make_file", [
     # Damaged: an owned flag and an unrelated root spread over separate lines.
     lambda root: '{\n  "owned": true,\n  "other": {"root": "%s"}\n}' % root,
@@ -118,7 +112,7 @@ def test_sh_ignores_damaged_or_unverified_runtime_records(tmp_path, make_file):
     assert (root / "keep-me").exists()
 
 
-@pytest.mark.skipif(sys.platform.startswith("win"), reason="bash script is macOS/Linux-only")
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="bash script is Linux-only")
 @pytest.mark.parametrize("existing", [None, [], ["tmp"], ["project", "tmp"]])
 def test_sh_removes_only_the_runtime_from_a_location_chosen_in_setup(tmp_path, existing):
     """It also holds the user's data, and may have held other files before (#4962)."""
@@ -139,7 +133,7 @@ def test_sh_removes_only_the_runtime_from_a_location_chosen_in_setup(tmp_path, e
     assert f"Anything else in {root} is kept" in applied.stdout
 
 
-@pytest.mark.skipif(sys.platform.startswith("win"), reason="bash script is macOS/Linux-only")
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="bash script is Linux-only")
 @pytest.mark.parametrize("existing", ["1", "[project]", '["project"', '["project" "tmp"]', '["project",]'])
 def test_sh_keeps_everything_when_the_list_of_earlier_folders_is_damaged(tmp_path, existing):
     home, user_data, _, _ = _layout(tmp_path)
@@ -158,7 +152,7 @@ def test_script_no_longer_cites_the_removed_tauri_backend():
         assert "src-tauri" not in handle.read()
 
 
-@pytest.mark.skipif(sys.platform.startswith("win"), reason="bash script is macOS/Linux-only")
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="bash script is Linux-only")
 @pytest.mark.parametrize("target", ["home", "parent-of-home"])
 def test_sh_refuses_a_deletion_target_it_did_not_create(tmp_path, target):
     """An override can name the home directory or a parent of it (#4436).
@@ -177,7 +171,7 @@ def test_sh_refuses_a_deletion_target_it_did_not_create(tmp_path, target):
     assert not user_data.exists()
 
 
-@pytest.mark.skipif(sys.platform.startswith("win"), reason="bash script is macOS/Linux-only")
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="bash script is Linux-only")
 def test_sh_refuses_to_delete_the_home_directory_as_a_model_cache(tmp_path):
     home, _, _, _ = _layout(tmp_path)
     applied = _run(tmp_path, home, "--yes", "--models", cache_dir=home)
@@ -186,7 +180,7 @@ def test_sh_refuses_to_delete_the_home_directory_as_a_model_cache(tmp_path):
     assert home.exists()
 
 
-@pytest.mark.skipif(sys.platform.startswith("win"), reason="bash script is macOS/Linux-only")
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="bash script is Linux-only")
 @pytest.mark.parametrize("branch", ["data", "models"])
 def test_sh_resolves_a_relative_target_even_when_cdpath_is_set(tmp_path, branch):
     """An exported CDPATH makes `cd` echo the directory it picked.
@@ -207,7 +201,7 @@ def test_sh_resolves_a_relative_target_even_when_cdpath_is_set(tmp_path, branch)
     assert home.exists(), f"the {branch} branch deleted the home directory"
 
 
-@pytest.mark.skipif(sys.platform.startswith("win"), reason="bash script is macOS/Linux-only")
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="bash script is Linux-only")
 @pytest.mark.parametrize("branch", ["data", "models"])
 def test_sh_treats_a_dash_target_as_a_literal_directory(tmp_path, branch):
     """`cd -` visits OLDPWD, so a directory named "-" must not resolve elsewhere.
@@ -237,7 +231,7 @@ def test_sh_treats_a_dash_target_as_a_literal_directory(tmp_path, branch):
     )
 
 
-@pytest.mark.skipif(sys.platform.startswith("win"), reason="bash script is macOS/Linux-only")
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="bash script is Linux-only")
 @pytest.mark.parametrize("branch", ["data", "models"])
 def test_sh_refuses_a_target_that_carries_a_line_break(tmp_path, branch):
     """A newline-suffixed target is refused, not trimmed into a sibling path."""
@@ -259,7 +253,7 @@ def test_sh_refuses_a_target_that_carries_a_line_break(tmp_path, branch):
     assert named.exists(), "the named directory was removed despite the refusal"
 
 
-@pytest.mark.skipif(sys.platform.startswith("win"), reason="bash script is macOS/Linux-only")
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="bash script is Linux-only")
 @pytest.mark.parametrize("branch", ["data", "models"])
 def test_sh_refuses_a_newline_suffixed_parent_of_home(tmp_path, branch):
     """The parent of home is refused even when its name ends in a newline."""
@@ -281,7 +275,7 @@ def test_sh_refuses_a_newline_suffixed_parent_of_home(tmp_path, branch):
     assert parent.exists()
 
 
-@pytest.mark.skipif(sys.platform.startswith("win"), reason="bash script is macOS/Linux-only")
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="bash script is Linux-only")
 @pytest.mark.parametrize("branch", ["data", "models"])
 @pytest.mark.parametrize("alias", ["/usr/..", "/."])
 def test_sh_refuses_an_alias_of_the_filesystem_root(tmp_path, branch, alias):
@@ -314,7 +308,7 @@ def test_sh_refuses_an_alias_of_the_filesystem_root(tmp_path, branch, alias):
     assert alias not in removed, f"the {branch} branch would have run rm -rf on {alias}"
 
 
-@pytest.mark.skipif(sys.platform.startswith("win"), reason="bash script is macOS/Linux-only")
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="bash script is Linux-only")
 def test_sh_resolves_home_before_the_first_deletion(tmp_path):
     """A deleted app folder can hold the symlink that names home.
 
