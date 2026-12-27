@@ -141,6 +141,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
@@ -173,6 +175,8 @@ jobs:
       UV_HTTP_RETRIES: "5"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Inputs: the whole tree (tests/ reads docs, workflows and Electron catalogs).
       # Skip the rest when these inputs already passed (.github/actions/ci-pass).
@@ -307,6 +311,8 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Inputs: everything but the phone apps, Python tests and changelog fragments;
       # of backend/ and omnivoice/, only the files Electron reads, plus which files exist.
@@ -398,6 +404,8 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Inputs: everything but the phone apps, Python tests and changelog fragments;
       # of backend/ and omnivoice/, only the files Electron reads, plus which files exist.
@@ -559,6 +567,8 @@ jobs:
         shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Inputs: everything but the phone apps, Python tests and changelog fragments;
       # of backend/ and omnivoice/, only the files Electron reads, plus which files exist.
@@ -640,6 +650,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Inputs: everything but the phone apps, Python tests and changelog fragments;
       # of backend/ and omnivoice/, only the files Electron reads, plus which files exist.
@@ -706,6 +718,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Inputs: everything but the phone apps, Python tests and changelog fragments;
       # of backend/ and omnivoice/, only the files Electron reads, plus which files exist.
@@ -991,6 +1005,8 @@ jobs:
       UV_HTTP_RETRIES: "5"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Inputs: everything but Electron code no Python test reads, Android and changelog fragments.
       # Skip the rest when these inputs already passed (.github/actions/ci-pass).
