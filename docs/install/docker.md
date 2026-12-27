@@ -633,7 +633,7 @@ docker exec -w /src vs-node node --test tests/frontend/*.test.mjs
 
 ```sh
 docker run -d --name vs-app --memory 3584m --memory-swap 3584m --cpus 4 \
-  -v vs-data:/app/omnivoice_data voicestudio:local-cpu
+  -v vs-data:/app/omnivoice_data -e OMNIVOICE_DATA_DIR=/app/omnivoice_data voicestudio:local-cpu
 docker exec vs-app curl -fsS http://127.0.0.1:3900/health
 ```
 
