@@ -61,8 +61,6 @@ export const DEFAULT_SETUP_HOSTS: readonly string[] = [
   'huggingface.co',
   'cdn-lfs.huggingface.co',
   'hf-mirror.com',
-  'repo.radeon.com',
-  'stable.repo.amd.com',
 ];
 
 /** True when NO_PROXY entry `host` would also exclude a contacted subdomain of it. */

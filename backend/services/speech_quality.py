@@ -20,7 +20,7 @@ def _load_speaker():
     repo = "pyannote/wespeaker-voxceleb-resnet34-LM"
     path = cached(repo, "pytorch_model.bin")
     ensure_accepted([repo])
-    from core.windows_rocm.pipelines import prepare_audio_imports
+    from core.audio_imports import prepare_audio_imports
     from services.asr_backend import WhisperXBackend
 
     prepare_audio_imports()

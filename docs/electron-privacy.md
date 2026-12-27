@@ -39,16 +39,14 @@ features stay off until enabled, independently of analytics consent.
 
 ## ONNX Runtime usage reporting
 
-Some speech models run on ONNX Runtime. Its official macOS and Linux builds
-report usage to Microsoft by default: a permanent device ID, computer model, CPU,
+Some speech models run on ONNX Runtime. Its official Linux build
+reports usage to Microsoft by default: a permanent device ID, computer model, CPU,
 memory, OS version, and the names of the AI model files it loads. VoiceStudio
 turns this off (`ORT_DISABLE_TELEMETRY=1`) in the backend, engine processes,
 command line tools and Docker image.
 
 Desktop, Docker and source installs from 0.5.1 to 0.6.1, and 0.6.2-beta.1, did
-not turn it off on macOS and Linux. The Android and iPhone apps use a build without it.
-On Windows, ONNX Runtime does not upload anything itself: it writes events to
-Windows' own diagnostics, which follow your Windows privacy settings.
+not turn it off.
 
 ONNX Runtime may have left a `Microsoft/DeveloperTools/.onnxruntime` folder with
 that device ID in your user data. Other apps can share it, so VoiceStudio leaves
@@ -145,9 +143,8 @@ server throttling and transient failures retain stable IDs for bounded retries.
 An unauthorized app key pauses sending for the rest of that app run and retains
 the queue. Delivery results contain only fixed local status codes and counts.
 Temporarily unread consent stops collection and delivery while saved evidence waits
-for a bounded retry. Phone Settings and iOS crash/upload handlers follow the
-recovered current grant; an early Retry never presents unread consent as a saved
-OFF choice. Automatic read retries wait one minute, while a user-clicked Retry
+for a bounded retry. Settings follows the recovered current grant; an early Retry
+never presents unread consent as a saved OFF choice. Automatic read retries wait one minute, while a user-clicked Retry
 may reread sooner. Saving a choice never replaces unread shared preferences;
 a hard-disabled launch still invalidates an unread old grant before it can resume.
 Reopening a saved failed job only displays its old error; it does not create a
@@ -176,31 +173,25 @@ borrowing permission at delivery time or after restart. A consent-stamped proces
 marker can still recover a coarse unclean exit, but raw journal timestamps do not
 authorize fault details or frames. Confirmation actions retain the choice
 observed at the click; an unrelated or rewrapped promise cannot acquire a newer
-grant. Seeking an existing phone playback does not renew its grant.
-Permission dialogs, voice-edit waits, gallery loading and stalled transfers do
-not renew an operation's permission. The initial phone action owns its entire
-permission rationale and OS prompt; confirmation cannot acquire a later grant,
-and cancelling or dismissing the rationale discards that action's observation.
-A cached phone download failure from an earlier transfer remains local, including
-after Pause and Resume; a genuinely new transfer retains the permission observed
-when that transfer starts.
+grant. Permission dialogs, voice-edit waits, gallery loading and stalled transfers do
+not renew an operation's permission. A genuinely new transfer retains the
+permission observed when that transfer starts.
 Temporary queue-read failures preserve current in-memory reports and completed
 delivery decisions. Crash recovery retains its report until the prior session
 marker can be replaced; orderly close removes only a marker owned by that process.
-A quit, an update or uninstall exit, and Windows signing out, shutting down or
+A quit, an update or uninstall exit, and signing out, shutting down or
 restarting while the app has a window (shown or hidden to the tray) remove that
 marker before the process can be ended, so they are not reported as an unclean
 exit. An installer closing the app counts as a quit, except with close to tray
 on: the window then only hides, and the installer's forced kill is still
-reported, as is a Windows shutdown of an app started from a terminal without a
+reported, as is a shutdown of an app started from a terminal without a
 window. A process that dies any other way is reported too.
 The engine process the desktop app runs follows the same rule: the app notes
-locally, before ending it, that the end is intentional, so a Windows sign-out,
+locally, before ending it, that the end is intentional, so a sign-out,
 restart or slow quit does not count as an engine crash. An engine that died on
 its own is still reported, and so is one that had stopped answering, unless it
 answers again in time to confirm the shutdown.
 A failed consent write is shown with Retry and leaves the current process off.
-On iOS, unread diagnostics consent also keeps reporting off and offers Retry.
 After the initial privacy check finishes, that read failure does not block
 opening shared files, shared text, or workspace shortcuts.
 Where storage permits, withdrawal replaces the previous grant or writes a
@@ -237,25 +228,15 @@ the diagnostics-only generated configuration at runtime, including explicitly
 empty or invalid values. Invalid app credentials select the unchanged fallback.
 Builds generate git-ignored `config/supermetry-app.generated.json` and bundle it
 with the backend; Electron main reads that packaged metadata, falling back to
-embedded build metadata when the file is absent, and native builds
-generate an equivalent private resource. These values are never exposed through
+embedded build metadata when the file is absent. These values are never exposed through
 renderer configuration or the diagnostics status API. Fork and unconfigured local
 builds need no app credentials. Product analytics does not read them.
 Electron checks the packaged file's full device and file identifiers before
-reading it, including on Windows.
-`SUPERMETRY_SITE_ID`, `SUPERMETRY_HOST` and, for the desktop/native fallback sender,
+reading it.
+`SUPERMETRY_SITE_ID`, `SUPERMETRY_HOST` and, for the desktop fallback sender,
 `SUPERMETRY_APP_URL` support
 developer destinations; an empty site disables reporting. Tests use isolated
 storage and local/fake transports, never the production site.
-
-Both native phone apps expose the same separate consent and Privacy control.
-Their application-owned reporter covers phone and paired-host operation
-failures; OS-provided crash/hang information is reduced to the same metadata
-policy and recovered only for its original enabled consent epoch. iOS MetricKit
-windows must begin after opt-in; Android historical exits must carry the app's
-own matching consent summary. OS scheduling and availability limit when these
-summaries arrive. Result **Report** sheets are a separate, explicitly submitted
-content-report feature and are never included in automatic diagnostics.
 
 Translation privacy classification is shared with Tauri. Unknown or unavailable backend data does not claim offline operation. The existing `libretranslate` identifier is an alias for the backend's local Argos branch, not an assumption about an external LibreTranslate service. The Translation link opens engine settings.
 

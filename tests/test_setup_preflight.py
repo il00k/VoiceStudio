@@ -296,7 +296,6 @@ def test_preflight_amd_flags_warn_when_no_rocm_torch(monkeypatch):
 
 
 @pytest.mark.parametrize("platform_, expect", [
-    ("win32", "audio.cpp"),
     ("linux", "OMNIVOICE_TORCH_VARIANT=rocm"),
 ])
 def test_preflight_sees_a_radeon_without_rocm_smi(monkeypatch, platform_, expect):
@@ -459,12 +458,10 @@ def _radeon_preflight(monkeypatch, platform_, torch_mod):
         return setup_mod._detect_gpu()
 
 
-@pytest.mark.parametrize("platform_", ["win32", "linux"])
+@pytest.mark.parametrize("platform_", ["linux"])
 def test_preflight_names_the_cpu_build_and_the_rocm_opt_in(monkeypatch, platform_):
-    """#3418: with no NVIDIA driver the desktop installer picks the CPU build,
-    and on Windows the note said no ROCm build exists for Windows at all, so an
-    RX 9070 owner was told there was nothing to do. Both OSes now have an
-    opt-in ROCm setup; the note must name the build actually installed and it."""
+    """#3418: with no NVIDIA driver the desktop installer picks the CPU build;
+    the note must name the build actually installed and the ROCm opt-in."""
     from types import SimpleNamespace
 
     cpu_torch = SimpleNamespace(
@@ -477,8 +474,6 @@ def test_preflight_names_the_cpu_build_and_the_rocm_opt_in(monkeypatch, platform
     assert "CPU-only build" in note and "CUDA" not in note
     assert "OMNIVOICE_TORCH_VARIANT=rocm" in note
     assert "no ROCm build" not in note
-    if platform_ == "win32":
-        assert "docs/install/windows-rocm.md" in note
 
 
 def test_preflight_rocm_build_without_kernels_for_the_card_is_not_ready(monkeypatch, tmp_path):

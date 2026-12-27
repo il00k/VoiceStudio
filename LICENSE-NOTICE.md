@@ -92,7 +92,7 @@ licence alone does not describe those binaries' terms. The
 upstream licence-label patch, and unresolved redistribution requirements.
 
 The Mac App Store build bundles that runtime, including GPL and AGPL components,
-under a [custom licence agreement](store/mac-app-store-eula.md): their licences
+under a [custom licence agreement](https://github.com/debpalash/VoiceStudio/blob/main/store/mac-app-store-eula.md): their licences
 prevail over App Store terms, and their corresponding source is available on
 request.
 

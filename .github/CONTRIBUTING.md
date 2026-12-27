@@ -42,7 +42,7 @@ Read it before opening a proposal; the licence check in particular ends most of 
 ### Prerequisites
 
 - [Git](https://git-scm.com/)
-- `curl` (used by the Bun / uv / rustup install one-liners on macOS and Linux)
+- `curl` (used by the Bun / uv / rustup install one-liners)
 - [Node.js 22](https://nodejs.org/), 22.12.0 or newer (Electron development and validation scripts). CI runs Node 22 and `.nvmrc` pins it for nvm, fnm and Volta; newer majors change some error messages and fail tests that pass on CI.
 - [Bun](https://bun.sh/) (frontend package manager)
 - [uv](https://docs.astral.sh/uv/) (Python environment manager)
@@ -72,19 +72,19 @@ bun run dev
 ```
 
 This installs the source dependencies (skipping local API setup for an external
-backend or Intel Mac) and launches Electron with hot reload. The supervisor
+backend) and launches Electron with hot reload. The supervisor
 manages backend startup; do not launch a second backend. See [Electron
 setup](../electron/README.md).
 
 For screenshots, use the maintained Electron capture script described in
-[README media](../docs/media/electron/README.md). To share a runnable app, use
-the release installers or `bun run dist`; source users should clone the
+[README media](../docs/media/electron/README.md). To share a runnable app, build the
+AppImage and deb with `bun run dist`; source users should clone the
 repository with its lockfiles and follow the setup commands above.
 
-CPU-only Linux/Windows hosts automatically select CPU wheels; see
+CPU-only Linux hosts automatically select CPU wheels; see
 [CPU setup and overrides](../electron/README.md#running-without-a-gpu).
 When regenerating `uv.lock` for compute variants, preserve unrelated package
-versions: NumPy remains 2.0.2 on Python 3.12 Linux/Windows and 2.2.6 elsewhere.
+versions: NumPy remains 2.0.2 on Python 3.12 Linux and 2.2.6 elsewhere.
 Validate both frozen CPU/CUDA exports with `tests/test_cpu_install.py`; a NumPy
 upgrade needs its own compatibility review.
 
@@ -110,15 +110,6 @@ installed VoiceStudio or another project) instead of failing with "Port 3902 is
 already in use". To run two side by side, start the second one with
 `VOICESTUDIO_ALLOW_MULTIPLE_INSTANCES=1` plus its own ports, for example
 `VOICESTUDIO_UI_PORT=3912 VOICESTUDIO_ELECTRON_PROXY_PORT=3913`.
-
-On macOS, development launches coordinate bundle preparation and retain each
-active dev server’s branded Electron bundle across main-process restarts.
-Unused bundles are removed on later launches; cleanup failures do not prevent
-a valid cached bundle from starting. Native OS locks release automatically when
-all holders exit, including after a crash. The launcher calls `/bin/cp`,
-`/usr/bin/plutil` and `/usr/bin/codesign` by full path, so GNU coreutils ahead
-of `/bin` on `PATH` does not break it, and the app asks the Keychain only when a
-saved account sign-in exists or account features are on.
 
 Editing a main-process file restarts Electron. Each dev instance records its
 process ID in its user-data folder, and the replacement waits up to 20 seconds
@@ -148,14 +139,14 @@ bun run clean:all        # equivalent command
 make clean:all DRY_RUN=1 # Make preview; omit DRY_RUN=1 to delete
 ```
 
-Plain `make` still starts the release flow; cleanup must be selected explicitly.
+Plain `make` lists the targets; cleanup must be selected explicitly.
 For Make, any non-empty `DRY_RUN` value enables preview mode unless it is
 exactly one of `0`, `false` or `no`; `true`, `yes`, unfamiliar values and
 several words (such as `false 0`) all preview.
 
 The script needs Git and Node, but no installed project dependencies. It removes
 project `node_modules`, Python virtual environments (including custom names
-identified by `pyvenv.cfg`), tool caches, Electron/native/mobile build outputs,
+identified by `pyvenv.cfg`), tool caches, Electron/native build outputs,
 test reports, logs and checkout-local runtime data. It also removes the default
 VoiceStudio Electron profile, OmniVoice backend data and persisted settings.
 **This deletes saved voices, projects, generated audio, account sessions and
@@ -164,9 +155,9 @@ These default profiles are shared with installed VoiceStudio and other source ch
 
 Tracked files, root `.env` files, Git metadata, agent configuration, research
 clones and nested Git repositories are preserved. Symlink targets are never
-followed. Shared Hugging Face caches (including Windows' `%LOCALAPPDATA%/OmniVoice/hf_cache`),
-global package-manager caches, other apps' profiles, installed applications,
-phone/simulator data and OS keychain entries are excluded. Custom external
+followed. Shared Hugging Face caches,
+global package-manager caches, other apps' profiles, installed applications
+and OS keychain entries are excluded. Custom external
 data/runtime/model locations are also excluded; inspect and remove those
 separately if needed. The preview lists exactly what will be removed.
 Failed deletions return a nonzero exit code. Run `bun run dev` to reinstall
@@ -406,14 +397,14 @@ uv run pytest tests/test_app_version.py -q
 bun run check:electron
 
 # Desktop UI tests: launch the real (unpackaged) app against a fake backend.
-# CI runs these on macOS, Windows and Linux. On Linux without a display,
+# CI runs these on Linux. Without a display,
 # prefix the last command with `xvfb-run -a`. Failures leave a Playwright
 # trace and screenshot in electron/test-results/.
 bun run --cwd electron build
 bun run --cwd electron test:desktop-ui
 
-# The bundled `voicestudio` command, built as installers build it (needs uv).
-# CI runs this on all three systems (Release smoke on macOS and Linux, Desktop UI on Windows).
+# The bundled `voicestudio` command, built as the packages build it (needs uv).
+# CI runs this in the Linux release smoke.
 node electron/tests/cli-bundle-smoke.mjs
 
 # Offline renderer smokes (what CI runs): start the smoke server, then the runner.
@@ -443,8 +434,7 @@ cargo check --manifest-path native/desktop-bridge/Cargo.toml
 
 ### Cached local checks (Dagger, optional)
 
-[Dagger](https://docs.dagger.io/install) runs the frontend tests, the mobile
-token check and both backend pytest suites in containers whose steps are cached
+[Dagger](https://docs.dagger.io/install) runs the frontend tests and both backend pytest suites in containers whose steps are cached
 by content, so a re-run after an unrelated edit takes seconds. It needs Docker.
 The first run downloads container images and dependencies (as CI does); after
 that your code and results stay on your machine. CI is unchanged: `ci.yml`
@@ -460,7 +450,7 @@ lockfiles against reviewed security fixes.
 dagger call check             # all of the above, in parallel
 dagger call check --git=.git  # also run tests that read real git history
                               # (in a linked worktree: --git=$(git rev-parse --git-common-dir))
-dagger call frontend-tests    # or: mobile-tokens, python-tests
+dagger call frontend-tests    # or: python-tests
 ```
 
 ---
@@ -517,7 +507,7 @@ hard rules from the first prompt.
 
 ## Quality gates your PR must pass
 
-Documentation-only and test-only changes skip runtime tests, desktop/mobile builds
+Documentation-only and test-only changes skip runtime tests, desktop builds
 and Docker image rebuilds on pull requests and pushes to `main`. The required
 `Tests (backend + frontend)` check reports the explicit skip so branch protection
 still works. Mixed changes, workflow/build configuration, dependencies and bundled
@@ -527,8 +517,7 @@ its own changes; unknown or truncated change lists run
 all checks. Manual runs and scheduled audits remain full runs. CLA, commit identity
 and secret scanning still run. The same skip applies while a pull request's
 opener has not signed the CLA (see [Contribution licensing](#contribution-licensing)). Run changed tests locally before submitting a
-test-only PR. Docker Hub overview edits still publish through the small
-`dockerhub-description.yml` workflow without rebuilding images.
+test-only PR.
 
 - **Gallery pin:** a PR that changes the `voicestudio-gallery` submodule must
   move it forward along the gallery's `main` (`.github/workflows/gallery-pin.yml`).
@@ -542,32 +531,31 @@ test-only PR. Docker Hub overview edits still publish through the small
   requires. It waits for every job in `ci.yml` and fails if any of them failed,
   so a red UI crawler, Desktop UI or release smoke blocks the merge too.
 - **Release smoke:** every pull request that can affect the desktop app packages
-  it on Linux and macOS the way a release does, without installers or signing
-  credentials: `electron-builder --dir` (which builds the bundled `voicestudio`
-  command and the native helper), the release's packaging contract, glibc floor
-  and bundle signature checks, the packaged startup smoke test (on Linux through
-  the `voicestudio` entry, as the AppImage starts it) and
+  it on Linux, without installers or signing credentials:
+  `electron-builder --dir` (which builds the bundled `voicestudio` command and
+  the native helper), the packaging contract, the glibc floor check, the
+  packaged startup smoke test (through the `voicestudio` entry, as the AppImage
+  starts it) and
   `electron/tests/cli-bundle-smoke.mjs`.
-- **Install smoke:** the three-OS install (`install-smoke.yml`, 6-10 minutes per system) runs on a
+- **Install smoke:** the Linux install (`install-smoke.yml`, 6-10 minutes) runs on a
   pull request only when it touches a file that affects installation: manifests and lockfiles,
   the installer scripts, Electron packaging, the runtime setup code (`electron/src/main/` setup,
   runtime, wheel-prefetch and pypi-mirror modules; `backend/services/sidecar_*.py`, `media_tools.py`,
-  `endpoint_race.py`), `deploy/install-worker/` or the workflow itself, and not for documentation or
+  `endpoint_race.py`) or the workflow itself, and not for documentation or
   test-only changes. Pushes to `main` use the same path list and the documentation/test-only skip;
   manual runs always run it. A newer push cancels the superseded pull-request run. `tests/test_install_smoke_workflow.py` keeps the path list complete.
 - **CI scope:** the Electron-only jobs (UI crawler, Desktop UI, Linux native
   package, release smoke, `Tests (Electron)` and `Electron renderer smokes`) are skipped on a
   pull request whose every changed file is an *edit or addition* under `backend/`
-  (except `backend/assets/`), `omnivoice/`, `docs/` or `mobile/`, a Python file under `tests/` or `scripts/`
+  (except `backend/assets/`), `omnivoice/` or `docs/`, a Python file under `tests/` or `scripts/`
   (except the scripts the desktop build runs or ships: `freeze_cli.py`,
-  `smoke_windows_rocm.py`, `check_glibc_floor.py`),
+  `check_glibc_floor.py`),
   a root `*.md`, `Makefile`, or a workflow other than `ci.yml` and
   `electron-*.yml`. Any other path (including `pyproject.toml`, `uv.lock`, `package.json`,
   `bun.lock` and shared test fixtures), any file that is not a plain edit or addition (**deleted, renamed**, copied or type-changed), 3,000 or
   more files, and every push to `main` run the full matrix; so does a failed
   detection. Skipped jobs show as skipped in the PR. If the merge queue is ever
-  turned on (it needs an organization-owned repository; see
-  `docs/RELEASING.md` → Merge queue), a queue run applies the same rule to the
+  turned on (it needs an organization-owned repository), a queue run applies the same rule to the
   queue commit against its base (300 files or more run everything). The rule is
   the `changes` job in `.github/workflows/ci.yml`.
 - **Nix build scope:** the optional flake workflow uses the shared
@@ -576,17 +564,11 @@ test-only PR. Docker Hub overview edits still publish through the small
   `docs/install/nix.md`, produce an explicit successful skip. Runtime/mixed
   changes, flake/config/lockfiles, bundled logos, license data and the shared
   runtime CI harness still build; unknown, failed or truncated change detection
-  runs the build. Merge groups retain the package's mobile and unrelated
+  runs the build. Merge groups retain the package's unrelated
   `.github/` exclusions; the Nix workflow itself always qualifies. Explicit
   manual/release events remain full, and the existing unsigned-CLA hold remains.
-- **Mobile artifacts:** uploads retry once after ten seconds when the first
-  attempt fails and the run is not cancelled. Both attempts use the same
-  artifact name and inputs; a failed retry still fails the job, and pass-cache
-  markers remain after the terminal upload. Native tests are never skipped
-  because an upload failed.
 - **Pass cache:** the heavy jobs in `ci.yml` (Python tests, the Electron jobs,
-  UI crawler, Desktop UI, release smoke, smokes) and in `mobile.yml` (iOS, Android and their
-  inference tests) skip their steps, and still pass, when their exact inputs
+  UI crawler, Desktop UI, release smoke, smokes) skip their steps, and still pass, when their exact inputs
   already passed. Each job hashes the git entries (mode, content and path) of
   the files it reads, plus its workflow file and `.github/actions/ci-pass`; a
   green run saves an empty cache marker under that key as its last step. Only
@@ -595,21 +577,15 @@ test-only PR. Docker Hub overview edits still publish through the small
   `main`'s runs save the markers pull requests reuse. Each job lists its
   inputs next to its `ci-pass` step; when a job starts reading a new file
   outside them, add it there. To force a full run, use **Run workflow** on the
-  branch. `tests/test_ci_pass_cache.py` checks the gating. Mobile pass keys also
-  include the shared diagnostics policy, destination and golden event fixture.
-  The two iOS pass keys exclude only Android implementation/build subtrees;
-  iOS, shared contracts, native pins and resource-generator inputs still
-  invalidate them. This reuses a prior green result only for pull-request and
-  merge-group runs; the cache never skips main pushes, manual verification or
-  release builds. The iOS screenshot tour waits for a hittable native tab,
-  its selected state and its destination before capturing a screen. A failed
-  navigation records a test failure and stops that tour, rather than collecting
-  screenshots of the previous page; it never retries the tap.
+  branch. `tests/test_ci_pass_cache.py` checks the gating. This reuses a prior green
+  result only for pull-request and merge-group runs; the cache never skips main
+  pushes, manual verification or release builds.
   The `Security` workflow works the same way: CodeQL, bandit and the dependency
-  audits are skipped for a PR that only edits files under `docs/` or `mobile/` or
+  audits are skipped for a PR that only edits files under `docs/` or
   Markdown, while the secret scan always runs (rule: its own `changes` job).
-  The Docker image build on `main` skips merges that only touch `docs/`, `mobile/`,
-  `changelog.d/` or `CHANGELOG.md`.
+  The Docker build check on `main` builds and starts the CPU image without
+  pushing it, and skips merges that only touch `docs/`, `changelog.d/` or
+  `CHANGELOG.md`.
 - **Closed PRs stop their CI:** every 15 minutes a sweep cancels the queued and
   running pull-request workflows of merged or closed PRs
   (`.github/workflows/cancel-closed-pr-runs.yml`; maintainers can also run it
@@ -648,10 +624,10 @@ test-only PR. Docker Hub overview edits still publish through the small
   only when its API response explicitly says closed and `merged: false`. A merged
   or unknown merge state cannot supply that fallback; an empty result alone never
   authorizes repository-wide cleanup.
-- **Cross-platform parity (hard rule):** anything that ships in default mode
-  must behave identically on macOS, Windows, and Linux. Platform-specific
-  *implementation* is fine; platform-divergent *default behavior* is a P0.
-  Platform-only features go behind an explicit opt-in (Settings toggle, env
+- **Linux parity (hard rule):** anything that ships in default mode must
+  behave identically in the AppImage, the deb, a source install and Docker.
+  Form-specific *implementation* is fine; divergent *default behavior* is a P0.
+  Features that work in only one form go behind an explicit opt-in (Settings toggle, env
   var, or CLI flag).
 - **i18n — every locale (hard rule):** every user-facing string goes through
   `t('...')` and the key must exist in **every** file of the catalog:
@@ -692,7 +668,7 @@ test-only PR. Docker Hub overview edits still publish through the small
     from its pinned PyPI URL or that mirror
     (`electron/src/main/cudnn8-wheel.ts`, only during setup or repair); the
     Auto region's speed check, which reads the start of one locked wheel from
-    files.pythonhosted.org and mirrors.aliyun.com, and on Windows and Linux of
+    files.pythonhosted.org and mirrors.aliyun.com, and of
     one PyTorch wheel from download-r2.pytorch.org and mirrors.aliyun.com
     (owner-requested 2026-12-27; one ranged request each,
     timed out, no retries) and keeps the original server on any doubt
@@ -700,19 +676,6 @@ test-only PR. Docker Hub overview edits still publish through the small
     requesting 256 KiB from the affected package's pinned URL through the setup
     proxy, bounded to 15 seconds, with no upload; and Hugging Face model downloads
     (gated on install state or an explicit user action).
-  - **Windows ROCm setup the user explicitly selects** (owner-approved
-    2026-10-26; extended 2026-11-09): the matched AMD SDK and PyTorch wheels
-    from `repo.radeon.com` and `stable.repo.amd.com/rocm/whl-next/`, the pinned
-    HIP CTranslate2 archive from OpenNMT/CTranslate2 GitHub Releases, and the
-    HIP CTranslate2 wheels this repository builds with
-    `.github/workflows/ct2-rocm-windows.yml` and publishes on its own GitHub
-    Releases. Every artifact is SHA-256 pinned in
-    `scripts/windows-rocm-recipe.json` and verified before use. This opt-in
-    installer keeps every other package at its installed (locked) version and
-    uses the usual package indexes only for anything new; verification
-    and the optional local-model smoke test never acquire models or use the network.
-    The VC++ Redistributable is a manual prerequisite; opted-in Windows ROCm
-    source setup checks it locally and stops when it is missing.
   - **Dependency repair for an existing Python the user selected**
     (owner-approved 2026-11-09): after the user reviews the plan and confirms,
     `pip install` of the listed missing packages from PyPI into that
@@ -781,11 +744,6 @@ test-only PR. Docker Hub overview edits still publish through the small
     version you use; it grants nothing, and it stops at once on sign-out or
     when account features are switched off.
   - Bug reports as prefilled GitHub Issue URLs opened in the user's browser.
-  - **Phone content reports, only when the user taps Send** in a generated
-    result's Report sheet: `appapi.voicestudio.sh/v1/content-reports` with the
-    reason, optional note and typed text, app version and model; no audio,
-    account or device identifier (`mobile/contract/SPEC.md` → Reporting
-    generated content; required by Google Play's AI-generated content policy).
   - Supermetry analytics only after a yes at the first-run consent prompt, asked before
     runtime setup on a fresh install so setup stage and failure code can be counted
     (`backend/core/analytics.py`, allowlisted content-free metadata).
@@ -797,7 +755,7 @@ test-only PR. Docker Hub overview edits still publish through the small
     only after the separate **Automatic error reports** opt-in (owner-approved
     2026-11-14). Off by default, including for existing analytics users; metadata
     follows `config/diagnostics.json`. Electron main owns desktop uploads even
-    when setup/backend fails; source/Docker and both native phones own their
+    when setup/backend fails; source and Docker builds own their
     respective consent. Release CI receives the app ID and ingest key only from
     GitHub Actions Secrets, never public repository variables or logged values;
     fork builds receive no upstream app credentials.

@@ -114,7 +114,7 @@ def test_scripts_the_desktop_build_runs_or_ships_run_the_electron_jobs(tmp_path)
     # scripts/*.py is otherwise Python-only, so an edit to freeze_cli.py (which builds
     # the bundled CLI) skipped the release smoke and the CLI bundle smoke.
     scripts = _scripts_the_desktop_build_uses()
-    assert {"scripts/freeze_cli.py", "scripts/smoke_windows_rocm.py", "scripts/check_glibc_floor.py"} <= scripts
+    assert {"scripts/freeze_cli.py", "scripts/check_glibc_floor.py"} <= scripts
     # The release job's own helpers run after packaging, on the release tag only.
     scripts -= {"scripts/prepare_electron_release.py", "scripts/release_signing_notes.py",
                 "scripts/check_electron_release_assets.py"}

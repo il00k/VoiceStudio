@@ -172,17 +172,6 @@ def _amd_unusable_note(torch=None) -> str:
             return f"AMD GPU detected: {reasons[0]}."
         return f"AMD GPU detected and ROCm {hip} is installed, but PyTorch found no usable GPU."
     build = "the NVIDIA CUDA build" if cuda else "the CPU-only build"
-    if sys.platform == "win32":
-        return (
-            f"AMD GPU detected, but this install's PyTorch is {build}, which "
-            "cannot drive it, so PyTorch engines run on the CPU. On Windows 11 "
-            "x64 with a GPU in AMD's ROCm 7.2.1 support matrix (including the "
-            "RX 9000 and RX 7000 series), set OMNIVOICE_TORCH_VARIANT=rocm and "
-            "run setup again to install the native ROCm build "
-            "(docs/install/windows-rocm.md). audio.cpp (Vulkan) engines can "
-            "use the GPU either way - see Settings > Performance for the "
-            "per-engine list."
-        )
     return (
         f"AMD GPU detected, but this install's PyTorch is {build}, which "
         "cannot drive it. Set OMNIVOICE_TORCH_VARIANT=rocm and re-run setup "

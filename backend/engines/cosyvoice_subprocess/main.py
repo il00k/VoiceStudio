@@ -228,6 +228,25 @@ def _model_proof(folder: str) -> dict:
         return {}
 
 
+def _load_wav(wav, target_sr, min_sr=16000):
+    """Upstream's ``load_wav``, read with soundfile.
+
+    torchaudio 2.9 and later read audio only through torchcodec, which needs
+    FFmpeg's shared libraries; upstream asks for the soundfile backend anyway.
+    """
+    import soundfile  # noqa: PLC0415
+    import torch  # noqa: PLC0415
+    import torchaudio  # noqa: PLC0415
+
+    data, sample_rate = soundfile.read(wav, dtype="float32", always_2d=True)
+    speech = torch.from_numpy(data.T).mean(dim=0, keepdim=True)
+    if sample_rate != target_sr:
+        if sample_rate < min_sr:
+            raise ValueError(f"wav sample rate {sample_rate} must be at least {min_sr}")
+        speech = torchaudio.transforms.Resample(orig_freq=sample_rate, new_freq=target_sr)(speech)
+    return speech
+
+
 def _load_model(stdout):
     global _MODEL, _LOADED_PROOF
     if _MODEL is not None:
@@ -246,9 +265,12 @@ def _load_model(stdout):
             sys.path.insert(0, path)
     _send(stdout, {"op": "progress", "stage": "loading_model", "percent": 0})
     with _heartbeat(stdout, "loading_model"):
+        import cosyvoice.cli.frontend as frontend  # type: ignore[import-not-found]  # noqa: PLC0415
         from cosyvoice.cli.cosyvoice import AutoModel  # type: ignore[import-not-found]  # noqa: PLC0415
 
         import torch  # noqa: PLC0415
+
+        frontend.load_wav = _load_wav
 
         before = _model_proof(model_dir)
         with _qwen_full_precision_load():

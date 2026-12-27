@@ -3,7 +3,6 @@ import { renameSyncWithRetry } from './rename-retry';
 import { replaceFileSync } from './replace-file-sync';
 import { localDataIdentity } from './local-data-identity';
 import { decideMissingRuntime, runtimeWasInstalled } from './runtime-repair';
-import { windowsRocmInstalled, windowsRocmRequested } from './runtime-windows-rocm';
 import { runtimeProjectReady } from './runtime-readiness';
 import {
   cpuSetupOffered,
@@ -1698,8 +1697,6 @@ export class BackendSupervisor extends EventEmitter<{
             // Every read first: a restart() or shutdown() during these awaits
             // owns the state, so this older start must not write any of it.
             const previouslyInstalled = await runtimeWasInstalled(project);
-            const rocmNotYetInstalled =
-              windowsRocmRequested() && !(await windowsRocmInstalled(project));
             const interrupted = await runtimeInstallInterrupted(project);
             if (gen !== this.generation) return;
             const action = decideMissingRuntime({
@@ -1707,7 +1704,6 @@ export class BackendSupervisor extends EventEmitter<{
               previouslyInstalled,
               repairAttempted: this.repairAttempted,
               unsupported: isUnsupportedPlatform(),
-              rocmNotYetInstalled,
               cancelled: this.setupCancelled,
               interrupted,
             });

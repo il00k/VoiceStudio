@@ -152,11 +152,6 @@ def test_unload_releases_batched_references(monkeypatch):
     import gc
     import weakref
 
-    # Keep the real ROCm isolation package out of sys.modules (it would leak
-    # into later tests that swap that package).
-    fake = types.ModuleType("core.windows_rocm.asr_isolation")
-    fake.unload_isolated = lambda _backend: False
-    monkeypatch.setitem(sys.modules, "core.windows_rocm.asr_isolation", fake)
     backend, seq = _cuda_backend(monkeypatch, _FakeModel())
     ref = weakref.ref(seq)
     del seq

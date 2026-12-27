@@ -49,8 +49,6 @@ REQUIRED_INPUTS = {
     "README.md",
     "LICENSE",
     "LICENSE-NOTICE.md",
-    "scripts/windows-rocm-recipe.json",
-    "scripts/smoke_windows_rocm.py",
     "electron/*vite*.config.ts",
     "electron/T3CODE-LICENSE.txt",
     # Runtime setup code: the first-run install a user starts after the installer.
@@ -66,7 +64,6 @@ REQUIRED_INPUTS = {
     "electron/src/main/install-doctor.ts",
     "electron/src/main/uninstall-*.ts",
     "backend/services/rocm_sidecar_index.py",
-    "deploy/install-worker/**",
 }
 
 # `extraResources` entries that ship the whole application payload. A change in

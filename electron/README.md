@@ -22,13 +22,13 @@ region, then start setup to download Python and the AI libraries. Models are
 separate downloads when you choose them; allow additional disk space for them.
 
 The free-space line uses the same minimum as the installer preflight: 5 GiB for
-macOS or CPU-only wheels, 9 GiB for the other wheel variants. This is runtime
+CPU-only wheels, 9 GiB for the other wheel variants. This is runtime
 free space, not the download size or a total including models.
 
 Already running a compatible VoiceStudio server? Expand **Remote backend** on
 the setup screen, enter its URL and optional API key, then **Test connection**
 and **Save & reload**. This reuses the connection editor in Settings and does not
-install a local runtime. Intel Macs show this editor directly. Selecting an
+install a local runtime. Selecting an
 existing Python environment is not part of this connection option.
 
 ## Stack
@@ -50,8 +50,7 @@ bun run dev  # install dependencies, then start main + preload + renderer with H
 
 The root `predev` script prepares JavaScript and supported local Python
 dependencies before the development launcher resolves Electron's binary and
-starts Vite. It skips local API setup when an external backend is configured or
-on an Intel Mac, where local PyTorch wheels are unavailable.
+starts Vite. It skips local API setup when an external backend is configured.
 Electron 42+ downloads it on the first launch, so that launch needs network
 access; subsequent launches reuse the installed binary.
 
@@ -71,31 +70,22 @@ is still printing, up to three times the budget).
 
 ## Running without a GPU
 
-`bun run setup:api` and packaged setup choose CPU-only PyTorch on supported
-Linux/Windows hosts without an NVIDIA driver. Source setup also checks
-`nvidia-smi`. CPU setup avoids downloading CUDA libraries; macOS and Linux ARM
-keep their native wheels. Windows ARM source setup uses x64 Python under
-emulation, matching the packaged runtime.
+`bun run setup:api` and packaged setup choose CPU-only PyTorch on a Linux x64
+host without an NVIDIA driver. Source setup also checks `nvidia-smi`. CPU setup
+avoids downloading CUDA libraries.
 
-To choose CPU wheels explicitly on Linux:
+To choose CPU wheels explicitly:
 
 ```sh
 OMNIVOICE_TORCH_VARIANT=cpu bun run setup:api
 ```
 
-On Windows PowerShell:
-
-```powershell
-$env:OMNIVOICE_TORCH_VARIANT = "cpu"
-bun run setup:api
-```
-
 Set the variant to `cuda` for an undetected NVIDIA GPU or a GPU-enabled
-container, or opt into `rocm` on Linux. Source setup also honors
+container, or opt into `rocm`. Source setup also honors
 `OMNIVOICE_DEVICE=cpu` unless an explicit wheel variant overrides it. The
 Settings device selection still controls where inference runs.
 
-For direct uv use on Linux/Windows x64, choose the locked CPU graph with
+For direct uv use, choose the locked CPU graph with
 `uv sync --no-group cuda --group cpu`, then launch commands with
 `uv run --no-sync`. Plain `uv sync` keeps the CUDA default. Electron and
 `bun run dev:api` reuse the prepared environment without silently restoring
@@ -129,7 +119,7 @@ bun run smoke-test  # packaged Electron launch + first-run/native bridge checks
 bun run smoke-test -- --install  # also install and start an isolated managed backend
 bun run test        # vitest (jsdom)
 bun run build       # electron-vite build → out/
-bun run dist        # + electron-builder → release/
+bun run dist        # + electron-builder → release/ (AppImage and deb)
 ```
 
 The app version is **not** stored here: `electron.vite.config.ts` and

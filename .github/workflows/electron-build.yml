@@ -27,7 +27,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Same Jammy runner as electron-release.yml, so a rehearsal proves the release build.
           - runner: ubuntu-22.04
             platform: linux
             arch: x64
@@ -35,40 +34,6 @@ jobs:
             flags: --linux --x64
             gguf_platform: linux-x86_64
             local_runtime: true
-          - runner: windows-2022
-            platform: win32
-            arch: x64
-            target: x86_64-pc-windows-msvc
-            flags: --win --x64
-            gguf_platform: windows-x86_64
-            local_runtime: true
-          - runner: windows-11-arm
-            platform: win32
-            arch: arm64
-            target: aarch64-pc-windows-msvc
-            flags: --win --arm64
-            # Windows on ARM runs the emulated x64 Python runtime, which
-            # spawns the x64 GGUF runtime.
-            gguf_platform: windows-x86_64
-            local_runtime: true
-            # New target: report failures without hiding the other legs.
-            experimental: true
-          - runner: macos-15
-            platform: darwin
-            arch: arm64
-            target: aarch64-apple-darwin
-            flags: --mac --arm64
-            gguf_platform: darwin-arm64
-            local_runtime: true
-          - runner: macos-15-intel
-            platform: darwin
-            arch: x64
-            target: x86_64-apple-darwin
-            flags: --mac --x64
-            # No GGUF runtime: Intel Macs cannot run the local backend.
-            gguf_platform: ''
-            # PyTorch no longer ships the required macOS Intel wheels.
-            local_runtime: false
     defaults:
       run:
         shell: bash
@@ -131,28 +96,15 @@ jobs:
           SUPERMETRY_APP_HOST: ${{ vars.SUPERMETRY_APP_HOST || secrets.SUPERMETRY_APP_HOST }}
         run: |
           bun x electron-builder --config electron-builder.config.mjs ${{ matrix.flags }} --publish never
-          if [ "$RUNNER_OS" = Linux ]; then
-            node scripts/embed-appimage-update.mjs
-          fi
+          node scripts/embed-appimage-update.mjs
           node tests/packaging-contract.mjs --artifact
           node tests/update-package-contract.mjs --platform ${{ matrix.platform }} --arch ${{ matrix.arch }}
-          node ../scripts/create_store_artifact_manifest.mjs --platform=${{ matrix.platform }} --arch=${{ matrix.arch }}
       - name: Packaged startup smoke test
         working-directory: electron
         run: |
-          if [ "$RUNNER_OS" = Linux ]; then
-            for image in release/VoiceStudio-*-linux-x64.AppImage; do
-              VOICESTUDIO_PACKAGED_EXE="electron/$image" xvfb-run -a node tests/packaged-smoke.mjs --setup
-            done
-          else
-            node tests/packaged-smoke.mjs --setup
-          fi
-      # The packaged smoke test runs the unpacked app; this installs the real
-      # installer (#4700: the Windows on ARM one finished without the app).
-      - name: Install the Windows installer and find the app
-        if: matrix.platform == 'win32'
-        shell: pwsh
-        run: ./electron/tests/windows-installer-smoke.ps1
+          for image in release/VoiceStudio-*-linux-x64.AppImage; do
+            VOICESTUDIO_PACKAGED_EXE="electron/$image" xvfb-run -a node tests/packaged-smoke.mjs --setup
+          done
       - name: Install and start a fresh packaged runtime
         if: matrix.local_runtime
         working-directory: electron
@@ -160,11 +112,7 @@ jobs:
         env:
           VOICESTUDIO_RUNTIME_TIMEOUT_MS: '1200000'
         run: |
-          if [ "$RUNNER_OS" = Linux ]; then
-            xvfb-run -a node tests/packaged-smoke.mjs --install
-          else
-            node tests/packaged-smoke.mjs --install
-          fi
+          xvfb-run -a node tests/packaged-smoke.mjs --install
       - name: Save installers and updater metadata for review
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -174,4 +122,3 @@ jobs:
           path: |
             electron/release/VoiceStudio-*
             electron/release/electron-*.yml
-            electron/release/store-artifact-manifest-*.json

@@ -5,10 +5,13 @@ VoiceStudio's desktop app follows **Stable** releases unless you opt in to
 update about 10 seconds after launch and every six hours while it stays open.
 A check that fails is retried after one hour, then two, then four, and back to
 every six hours; the first successful check restores the six-hour rhythm.
-**Settings → Updates** also has a manual check. On Linux, in-app updates are
-available for AppImage and official `.deb` installs owned by dpkg with the
-Debian package tools available. For AUR and other repackaged Linux installs,
-use your system package manager. You can still browse release history in
+**Settings → Updates** also has a manual check. The updater reads upstream
+`debpalash/VoiceStudio` GitHub Releases, including for an AppImage or `.deb`
+you built yourself. In-app updates are available for AppImage and official
+`.deb` installs owned by dpkg with the Debian package tools available. For
+repackaged Linux installs, use your system package manager. Set
+`VOICESTUDIO_DISABLE_UPDATER=1` to keep a local build from updating to an
+upstream release. You can still browse release history in
 **Settings → Updates → Releases**.
 
 | Build | Where it comes from | Who it's for |
@@ -29,19 +32,16 @@ It is locked while an update is downloading or waiting to restart.
 - **Switching back to Stable never downgrades.** If your beta is newer than the
   latest stable, you stay on it until the next stable release.
 - Beta builds are GitHub *prereleases*: they never become the `latest` release
-  and Stable users never see them. Microsoft Store, Snap Store and Mac App
-  Store builds are Stable-only.
+  and Stable users never see them.
 - Beta Linux AppImages update through the in-app updater, not AppImageUpdate.
 
 There is no separate preview desktop feed. To try changes between betas:
 
-- **Run `main` from source** — see the platform install guides
-  ([macOS](install/macos.md#building-from-source) ·
-  [Windows](install/windows.md#building-from-source) ·
-  [Linux](install/linux.md#building-from-source)), or build and install a
+- **Run `main` from source** — see the
+  [Linux install guide](install/linux.md#building-from-source), or build and install a
   package from `main` with the [install script's `--main` mode](install/script.md#building-main).
-- **Docker** — `ghcr.io/debpalash/voicestudio:latest` follows `main`; see
-  [image tags](install/docker.md#image-tags).
+- **Docker** — build an image from your checkout; see
+  [image flavors](install/docker.md#image-flavors).
 
 When a check finds an update, the installer downloads and is verified in the
 background (**Settings → Updates → Download updates automatically**, on by
@@ -63,8 +63,7 @@ tasks"); drafts are flushed before the restart.
 Update status stays available until the window closes, including while the
 local engine is shutting down for the restart.
 
-A verified update also installs when you quit VoiceStudio on macOS, Windows
-and the Linux AppImage, so **Later** just hides the prompt for that version.
+A verified update also installs when you quit the AppImage, so **Later** just hides the prompt for that version.
 A `.deb` install does not install on quit, because installing needs an
 administrator prompt: use **Restart**, or install the newer `.deb`. If an
 update did not take effect, the next launch says so and offers **Retry** and
@@ -78,8 +77,6 @@ platform; a patch download finishes early.
 
 | Install | Patch updates |
 |---|---|
-| Windows | Yes, from the first update |
-| macOS | From the second update: the first one after installing from the DMG downloads in full |
 | Linux AppImage | Yes |
 | Linux `.deb` | No, downloads the full `.deb` |
 

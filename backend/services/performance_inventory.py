@@ -92,17 +92,13 @@ def profile_plan(choice: str, overrides: dict, selections: dict) -> dict:
             fixed["asr"] = current["asr"]
     else:
         if installed or profiles._faster_whisper_backend():
-            from core.windows_rocm.ct2 import hip_ct2_available
-
-            ct2_gpu = hardware["device"] == "cuda" or (
-                hardware["device"] == "rocm" and hip_ct2_available()
-            )
+            ct2_gpu = hardware["device"] == "cuda"
             models = []
             for backend, model in installed:
                 repo = model["repo_id"]
                 # Explicit Whisper quality order, not download-size sorting.
                 rank, ram, vram = whisper_working_set(repo)
-                # Verified Windows HIP CT2 consumes VRAM just like CUDA; MLX
+                # CUDA CT2 consumes VRAM; MLX
                 # runs on Apple's unified memory, which the RAM budget covers.
                 models.append(Candidate(backend, repo, rank, ram,
                                         vram if ct2_gpu and backend != "mlx-whisper" else 0))

@@ -206,10 +206,6 @@ def ctranslate2_library_paths() -> list[str]:
 
 def ensure_ctranslate2_loadable() -> tuple[bool, str]:
     """Make sure CTranslate2's libraries can be loaded; repair them if needed."""
-    from core.windows_rocm.runtime import initialize_dll_search
-
-    # Required on every platform; also covers indirect imports such as Argos.
-    initialize_dll_search()
     if sys.platform != "linux":
         return True, "exec-stack check not applicable on this platform"
     libs = ctranslate2_library_paths()

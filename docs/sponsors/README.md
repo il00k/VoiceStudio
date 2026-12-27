@@ -29,7 +29,4 @@ comes from the OpenGTM sponsor card; transparent light/dark variants match the
 other sponsor wordmarks without changing its shapes.
 The logo link uses VoiceStudio-specific `special_sponsor` campaign tags.
 
-The native phone apps also credit these four projects under Settings → Other
-Apps, using `mobile/contract/support.json` and bundled PNG symbols derived from
-the SVGs here and the shared sponsor marks. Spicrawl remains a special sponsor,
-separate from the strategic tier. The phone pages fetch no remote artwork.
+Spicrawl remains a special sponsor, separate from the strategic tier.

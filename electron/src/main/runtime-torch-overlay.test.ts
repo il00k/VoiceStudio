@@ -120,8 +120,6 @@ async function setup(region: 'global' | 'auto' = 'global', lock = 'version = 1\n
     'config/app.json',
     'frontend/dist/index.html',
     'omnivoice/__init__.py',
-    'scripts/windows-rocm-recipe.json',
-    'scripts/smoke_windows_rocm.py',
     'vendor/wheels/docopt-0.6.2-py2.py3-none-any.whl',
   ]) {
     await mkdir(dirname(join(bundle, file)), { recursive: true });

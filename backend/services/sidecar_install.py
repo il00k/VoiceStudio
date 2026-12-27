@@ -636,18 +636,6 @@ _COHERE_TRANSCRIBE_REQUIREMENTS = str(
 )
 
 
-def _pyworld_install_args(
-    system: str = sys.platform, machine: str = platform.machine(),
-) -> tuple[str, ...]:
-    """How CosyVoice's environment gets PyWORLD.
-
-    Upstream publishes a Python 3.11 wheel of the release we pin for Windows
-    x64 only. Using it there means no Visual Studio, whose detection fails even
-    on machines that have it (#4853). Everywhere else it is built from source.
-    """
-    if system == "win32" and machine.lower() in ("amd64", "x86_64"):
-        return ("pyworld==0.3.5", "--only-binary", "pyworld")
-    return ("{checkout}/third_party/PyWorld",)
 
 
 SPECS: dict[str, SidecarSpec] = {
@@ -1108,9 +1096,9 @@ SPECS: dict[str, SidecarSpec] = {
         # The pinned transformers has no Python 3.10 release: a repair of an
         # older environment rebuilds it.
         compatible_python=("3.11",),
-        install_args=("-r", _COSYVOICE_REQUIREMENTS, *_pyworld_install_args()),
-        install_revision="python311-v6",
-        torch_pins=("torch==2.7.0", "torchaudio==2.7.0"),
+        install_args=("-r", _COSYVOICE_REQUIREMENTS, "{checkout}/third_party/PyWorld"),
+        install_revision="python311-v7",
+        torch_pins=("torch==2.10.0", "torchaudio==2.10.0"),
         weights_repo_id="FunAudioLLM/Fun-CosyVoice3-0.5B-2512",
         weights_revision="29e01c4e8d000f4bcd70751be16fa94bf3d85a18",
         weights_subdir="pretrained_models/Fun-CosyVoice3-0.5B",
@@ -1948,8 +1936,11 @@ def _install_marker_valid(spec: SidecarSpec, checkout: Path) -> bool:
         # v6 raised transformers past a flaw in its `serve` command, which
         # VoiceStudio never runs. Keep both working instead of asking for a
         # multi-GB reinstall; _healthy separately enforces HIP on AMD.
-        if spec.engine_id == "cosyvoice" and spec.install_revision == "python311-v6":
-            accepted.update(("security-floors-v4", "rocm-routing-v5"))
+        # v7 moved to PyTorch 2.10 and pinned patched transitive packages; the
+        # sidecar reads prompt clips the same way on the older PyTorch, and a
+        # repair brings the new one.
+        if spec.engine_id == "cosyvoice" and spec.install_revision == "python311-v7":
+            accepted.update(("security-floors-v4", "rocm-routing-v5", "python311-v6"))
         return len(lines) == 2 and lines[0] == spec.probe_module and lines[1] in accepted
     except (OSError, UnicodeError):
         return False

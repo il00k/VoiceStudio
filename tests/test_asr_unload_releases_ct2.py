@@ -17,10 +17,7 @@ import pytest
 @pytest.fixture
 def ab(monkeypatch):
     # Resolved per test: other tests purge ``services.*`` from sys.modules.
-    mod = importlib.import_module("services.asr_backend")
-    isolation = importlib.import_module("core.windows_rocm.asr_isolation")
-    monkeypatch.setattr(isolation, "isolation_required", lambda: False)
-    return mod
+    return importlib.import_module("services.asr_backend")
 
 
 class _Model:

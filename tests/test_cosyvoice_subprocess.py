@@ -59,6 +59,7 @@ def _load_sidecar(monkeypatch, tmp_path, calls, *, model_class="CosyVoice3", sam
     monkeypatch.setitem(sys.modules, "cosyvoice", types.ModuleType("cosyvoice"))
     monkeypatch.setitem(sys.modules, "cosyvoice.cli", types.ModuleType("cosyvoice.cli"))
     monkeypatch.setitem(sys.modules, "cosyvoice.cli.cosyvoice", cli)
+    monkeypatch.setitem(sys.modules, "cosyvoice.cli.frontend", types.ModuleType("cosyvoice.cli.frontend"))
     llm = types.ModuleType("cosyvoice.llm.llm")
     llm.Qwen2Encoder = type("Qwen2Encoder", (), {})
     monkeypatch.setitem(sys.modules, "cosyvoice.llm", types.ModuleType("cosyvoice.llm"))
@@ -316,13 +317,8 @@ def test_managed_install_probes_late_imports_and_restores_dependencies():
         assert dependency in reqs
     assert 'cosyvoice.dataset.processor' in spec.probe_code
     assert 'matcha.utils' in spec.probe_code
-    # Windows x64 has an upstream wheel; its source build needs a Visual Studio
-    # that setuptools often cannot find (#4853).
-    assert sidecar_install._pyworld_install_args('win32', 'AMD64') == ('pyworld==0.3.5', '--only-binary', 'pyworld')
-    for host in (('win32', 'ARM64'), ('linux', 'x86_64'), ('darwin', 'arm64')):
-        assert sidecar_install._pyworld_install_args(*host) == ('{checkout}/third_party/PyWorld',)
-    assert spec.install_args[2:] == sidecar_install._pyworld_install_args()
-    assert spec.install_revision == 'python311-v6'
+    assert spec.install_args[2:] == ('{checkout}/third_party/PyWorld',)
+    assert spec.install_revision == 'python311-v7'
     assert spec.venv_args == ('--python', '3.11') and spec.compatible_python == ('3.11',)
     sources = {source.path: source for source in spec.extra_sources}
     assert sources['third_party/PyWorld'].revision == 'f31ad88d543fdaebbda2d0c9a5e4d4f991ae0b6c'
@@ -405,6 +401,7 @@ def test_load_preserves_legacy_non_qwen_checkout(monkeypatch, tmp_path):
 _REQUIREMENTS_BY_REVISION = {
     "security-floors-v3": "10d15c52b78ae41cfd040880f97a3b9b71c2fa2dab9893bceb982fc46b72d9dd",
     "python311-v6": "4c62835582b1746281c632b57c7e89e139c8643ec77c1054d4a930b81be38b28",
+    "python311-v7": "a43da87acc7efc4456a9c95f2e290e26db513c8d978daa8523668a9dbb919dde",
     "rocm-routing-v5": "eb92a6a6dc01fc02e46c72654f91c33169d77824c8e88d468a6003d09b6bfc80",
     "security-floors-v4": "607deac39c6ee97e595d05426af10e87070b4b52a3df2ad809d71e20d5058658",
 }
@@ -509,3 +506,26 @@ def test_the_sidecar_names_the_files_it_loaded(monkeypatch, tmp_path, changed_wh
     assert CosyVoiceSubprocessBackend.model_folder(CosyVoiceSubprocessBackend) == str(folder)
     clip = checkout.joinpath(*sidecar._DEFAULT_PROMPT_CLIP)
     assert CosyVoiceSubprocessBackend.default_reference(CosyVoiceSubprocessBackend) == str(clip)
+
+
+def test_prompt_clips_are_read_without_torchcodec(monkeypatch, tmp_path):
+    """torchaudio 2.9+ reads audio only through torchcodec; the sidecar's loader must not."""
+    import numpy as np
+    import soundfile
+
+    sidecar, _ = _load_sidecar(monkeypatch, tmp_path, [])
+    monkeypatch.setattr(sidecar, "_model_dir", lambda checkout: str(tmp_path))
+    sidecar._load_model(io.BytesIO())
+    assert sys.modules["cosyvoice.cli.frontend"].load_wav is sidecar._load_wav
+
+    t = np.arange(44100) / 44100
+    clip = tmp_path / "stereo.wav"
+    soundfile.write(clip, np.stack([np.sin(2 * np.pi * 220 * t), np.zeros_like(t)], axis=1) * 0.5, 44100)
+    speech = sidecar._load_wav(str(clip), 16000)
+    assert speech.shape == (1, 16000) and speech.dtype == torch.float32
+    assert 0.2 < float(speech.abs().max()) < 0.3  # the two channels are averaged
+
+    low = tmp_path / "low.wav"
+    soundfile.write(low, np.zeros(8000), 8000)
+    with pytest.raises(ValueError, match="at least 16000"):
+        sidecar._load_wav(str(low), 24000)

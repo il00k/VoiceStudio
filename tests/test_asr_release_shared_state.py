@@ -175,8 +175,7 @@ def test_free_vram_never_imports_mlx(mm, monkeypatch):
 def align_runtime(monkeypatch):
     loaded = (object(), {})
     monkeypatch.setitem(sys.modules, "whisperx", SimpleNamespace(load_align_model=lambda **_kw: loaded))
-    monkeypatch.setattr("core.windows_rocm.pipelines.pipeline_error", lambda _device: None)
-    monkeypatch.setattr("core.windows_rocm.pipelines.prepare_audio_imports", lambda: None)
+    monkeypatch.setattr("core.audio_imports.prepare_audio_imports", lambda: None)
     return loaded
 
 
@@ -222,8 +221,7 @@ def test_a_release_during_a_load_keeps_the_aligner_out_of_the_cache(ab, monkeypa
         return loaded
 
     monkeypatch.setitem(sys.modules, "whisperx", SimpleNamespace(load_align_model=load_align_model))
-    monkeypatch.setattr("core.windows_rocm.pipelines.pipeline_error", lambda _device: None)
-    monkeypatch.setattr("core.windows_rocm.pipelines.prepare_audio_imports", lambda: None)
+    monkeypatch.setattr("core.audio_imports.prepare_audio_imports", lambda: None)
 
     assert ab.load_align_model("en", "cpu") == loaded
     assert ab.loaded_align_models() == []

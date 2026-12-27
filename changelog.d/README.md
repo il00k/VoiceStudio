@@ -1,8 +1,9 @@
 # Changelog fragments
 
 Add one file per pull request instead of editing `CHANGELOG.md`, so PRs never
-conflict on it. `scripts/release.py` folds the fragments into `## [Unreleased]`
-and deletes them when a release is cut.
+conflict on it. `apply_fragments` in `scripts/changelog_fragments.py` folds the
+fragments into `## [Unreleased]`. This branch cuts no releases, so fragments stay
+here until they are folded.
 
 - **Name:** `<PR number>.<type>.md`, for example `3263.fixed.md`. Add a short
   suffix for a second entry on the same PR (`3263-b.docs.md`).

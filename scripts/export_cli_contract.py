@@ -1,7 +1,10 @@
-"""Export the CLI request contract from the already generated backend OpenAPI.
+"""Export the CLI request contract from the backend's OpenAPI schema.
 
-Run after scripts/export_openapi.py when backend request contracts change.
+Run when backend request contracts change:
+
+    uv run python scripts/export_cli_contract.py
 """
+import functools
 import json
 from pathlib import Path
 import re
@@ -12,8 +15,19 @@ sys.path.insert(0, str(ROOT / 'cli'))
 from voicestudio_cli.registry import COMMANDS
 
 
+@functools.cache
+def openapi_schema() -> dict:
+    sys.path.insert(0, str(ROOT / 'backend'))
+    import main  # noqa: PLC0415 — backend import needs the sys.path above
+
+    main._phase_a_build()
+    main._phase_a_finalize()
+    main.app.openapi_schema = None
+    return main.app.openapi()
+
+
 def build_contract():
-    schema = json.loads((ROOT / 'mobile/contract/openapi.json').read_text(encoding='utf-8'))
+    schema = openapi_schema()
     result = {}
     def shape(path):
         return re.sub(r'\{[^}]+\}', '{}', path)

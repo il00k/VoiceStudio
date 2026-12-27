@@ -35,15 +35,10 @@ body:
     attributes:
       label: Operating system
       options:
-        - macOS (Apple Silicon)
-        - macOS (Intel)
-        - Windows (x64)
         - Linux (AppImage)
         - Linux (.deb)
         - Linux (other / from source)
         - Docker
-        - iOS (iPhone / iPad)
-        - Android
     validations:
       required: true
   - type: dropdown

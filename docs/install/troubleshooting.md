@@ -56,13 +56,9 @@ Before digging through the entries below, let the app diagnose itself:
 
 ## Install failure codes
 
-On Windows, the setup screen warns before the download if Smart App Control is on, and setup runs the pinned Python once before downloading packages, so a blocked machine finds out early. If you opt in to anonymous stats, which is off unless you say yes, setup sends the code and setup stage with the app version, platform and install channel. File names, antivirus names and logs are never part of it.
+Setup runs the pinned Python once before downloading packages, so a blocked machine finds out early. If you opt in to anonymous stats, which is off unless you say yes, setup sends the code and setup stage with the app version, platform and install channel. File names, antivirus names and logs are never part of it.
 
 Install and startup failures show a code on the failure screen and in the in-app report. Reports include the facts behind the code, and you review them on GitHub before submitting. Nothing is sent otherwise. A failure with no code means VoiceStudio has no evidence for a specific cause yet; the report still has the raw message.
-
-### `WINDOWS_APP_CONTROL_BLOCKED`
-
-Windows Smart App Control, WDAC or AppLocker refused to run the engine or load one of its files. Antivirus exclusions cannot help. With Smart App Control, either turn it off (Windows Security → App & browser control → Smart App Control settings), connect VoiceStudio to an engine on another computer, or run the engine in WSL or [Docker](docker.md). On a work PC, ask IT to allow the runtime folder.
 
 ### `ANTIVIRUS_BLOCKED`
 
@@ -70,11 +66,7 @@ Your antivirus quarantined or refused an engine file. Restore the file, add the 
 
 ### `EXEC_REFUSED`
 
-The OS refused to run the engine and left no evidence of what refused it. Smart App Control in Evaluation mode only audits launches, so that setting alone leaves this failure under `EXEC_REFUSED`. Add the runtime folder to your security software's exclusions, make sure it is not in a cloud-synced folder, then retry. If it persists, send the in-app report: it records the program, its signature and any blocks Windows logged.
-
-### `GATEKEEPER_QUARANTINE`
-
-macOS quarantined the engine. See [Gatekeeper quarantine](macos.md#gatekeeper-quarantine).
+The OS refused to run the engine and left no evidence of what refused it. Add the runtime folder to your security software's exclusions, make sure it is not in a cloud-synced folder, then retry. If it persists, send the in-app report: it records the program that was refused.
 
 ### `EXEC_NOEXEC_MOUNT`
 
@@ -84,7 +76,7 @@ The runtime folder is on a drive mounted with `noexec`. Choose a folder on anoth
 
 A runtime download received no data for a long time. The multi-connection pre-download of large wheels moves to the other source (the regional mirror, or PyPI's or PyTorch's own server, when the download region allows one) if a wheel arrives at under 50 KB/s for 60 seconds or the server refuses every connection, and gives up and leaves the rest to uv when the last source is that slow too or sends nothing for 60 seconds; which then downloads them (and shows the stall below if it also gets no data). Setup stops a download that gets no data for 2 minutes, and repeats the install up to twice by itself after a stall or a temporary server error (such as 504 Gateway Timeout) before it shows this. Retry keeps finished packages and resumes large multi-connection downloads, including the separate PyTorch download for CPU, ROCm and older NVIDIA (cu126) setups; other partial downloads start again. Try another network, turn off your VPN or choose another download region.
 
-Engine source code comes from GitHub. If GitHub is blocked or very slow, the install fetches the same files through `gh-proxy.com` and checks every file against a fixed fingerprint before using them. Python packages come from PyPI, or from the mirror you set, and PyTorch from its own server. If those cannot be reached, the install uses a fixed package list from `mirrors.aliyun.com` instead, with every file checked against its fingerprint. Every engine with an Install button has a list for the systems it supports on Windows x64, Linux x64 and Apple Silicon Macs. Not covered: engines that install AMD ROCm PyTorch, Linux ARM64, and dots.tts on a Mac (it needs a compiler). The list is skipped when you set another package index than that mirror, when the engine's existing environment uses another Python version, or when you linked the engine to a Python environment of your own.
+Engine source code comes from GitHub. If GitHub is blocked or very slow, the install fetches the same files through `gh-proxy.com` and checks every file against a fixed fingerprint before using them. Python packages come from PyPI, or from the mirror you set, and PyTorch from its own server. If those cannot be reached, the install uses a fixed package list from `mirrors.aliyun.com` instead, with every file checked against its fingerprint. Every engine with an Install button has a list for Linux x64. Not covered: engines that install AMD ROCm PyTorch, and Linux ARM64. The list is skipped when you set another package index than that mirror, when the engine's existing environment uses another Python version, or when you linked the engine to a Python environment of your own.
 
 Engine installs from Model Catalogue have the same guard: when a package download makes no progress (under 50 KB/s and no new output) for 2 minutes, the install stops it and tries once more — from PyPI if you set a mirror with `UV_INDEX_URL` or `UV_DEFAULT_INDEX` (the retry also drops that mirror from `UV_INDEX`, `UV_EXTRA_INDEX_URL` and `UV_FIND_LINKS`), otherwise from the same source over new connections. If that stalls too and there is no other source, a connection that delivers nothing ends with an error naming the package and the hosts it was downloading from. Packages that finished downloading are kept for the next attempt. Only the install's own downloads count as progress, so another engine installing at the same time cannot hide a stall; a download whose progress the install cannot see is left to the step's one-hour limit instead of being stopped. A connection that is only slow is never given up on: after every source was tried, the install goes on with the best one as long as it delivers 1 KB/s, and a download that keeps moving may take longer than an hour.
 
@@ -118,27 +110,21 @@ Another program has runtime files open, usually a second VoiceStudio or a securi
 
 ### `RUNTIME_IN_SYNCED_FOLDER`
 
-The runtime is inside OneDrive, Dropbox, iCloud Drive, Google Drive or Nextcloud, whose placeholders and locks break it. Move it to a plain local folder.
+The runtime is inside a Dropbox, Google Drive or Nextcloud folder, whose placeholders and locks break it. Move it to a plain local folder.
 
 ### `SYSTEM_LIBRARY_PROBLEM`
 
 A system library the engine needs is missing or too old. The setup screen names it; see the [Linux guide](linux.md).
 
-On Windows the usual one is the Microsoft Visual C++ Redistributable. `OSError: [WinError 1114] A dynamic link library (DLL) initialization routine failed ... torch\lib\c10.dll` while importing `faster_whisper`, `ctranslate2` or `torch` means the installed copy is too old or damaged (VoiceStudio reports its `msvcp140.dll` version when it can read it). Reinstalling the Python packages cannot fix it. Install the latest [Microsoft Visual C++ Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe), restart Windows, then press Retry.
-
-`Querying Python at ... python.exe failed with exit status exit code: 0xc0000135` means Windows could not load a DLL the downloaded Python needs. Install the same redistributable first. If it is already installed, choose a runtime folder outside `AppData` (for example `C:\VoiceStudio`) and retry.
-
-The Microsoft Store version sees a redirected copy of `AppData`, which can cause both that error and `Missing expected target directory for Python minor version link` just before it. Current builds give the setup tool the real folder; update, then press Retry. If it still happens, use a runtime folder outside `AppData`.
-
 ### `UNSUPPORTED_PLATFORM`
 
-This computer cannot run the local engine, or this is the wrong download for it. See the [macOS guide](macos.md), or connect to an engine on another computer.
+This computer cannot run the local engine, or this is the wrong download for it. Use the Linux x64 AppImage or deb, or connect to an engine on another computer.
 
 ### `SOURCE_ENV_INCOMPLETE`
 
 This source checkout's `.venv` is missing or incomplete. Run `bun run setup:api` in the checkout, let it finish without errors, then press Retry. If it stops with an error, that error is the cause: include its last lines in a report. `bun run dev`, `bun run dev:desktop`, `bun run desktop` and `bun run desktop-prod` prepare a fresh local environment. They skip Python setup for a saved remote backend or selected interpreter. With automatic PyTorch selection, they also leave an installed ROCm environment in place. `bun run start` skips setup.
 
-If you only want to use VoiceStudio, the [release installer](https://github.com/debpalash/VoiceStudio/releases/latest) needs none of this.
+If you only want to use VoiceStudio, the AppImage or deb from `bun run dist` needs none of this.
 
 ### `BROKEN_VENV`
 
@@ -146,23 +132,17 @@ The managed Python environment is damaged and the automatic repair this launch r
 
 ### `NATIVE_ACCESS_VIOLATION`
 
-The engine crashed below Python (`0xC0000005` or `SIGSEGV`). Update your GPU driver and try CPU mode. Send the in-app report if it persists. On Windows the report names the library that crashed (see [Native backend crashes in Electron](#native-backend-crashes-in-electron)); when it is the graphics driver, the screen says so.
+The engine crashed below Python (`0xC0000005` or `SIGSEGV`). Update your GPU driver and try CPU mode. Send the in-app report if it persists (see [Native backend crashes in Electron](#native-backend-crashes-in-electron)).
 
-A crash inside the model weight loader (`transformers/core_model_loading.py` in the crashed thread, seen on some Windows machines) is avoided on Windows by default: the backend loads weights one at a time (`HF_DEACTIVATE_ASYNC_LOAD=1`), which only makes loading slower. Set `HF_DEACTIVATE_ASYNC_LOAD=0` to opt back in to threaded loading. On macOS and Linux the same setting is applied automatically, for later starts of the same version, after such a crash.
-
-On Windows the backend also reads model weights with ordinary file reads (safetensors' `pread`) instead of memory-mapping them, because the first read through the memory map can crash the same way (`torch/storage.py` in the crashed thread). It reads the same bytes. Set `OMNIVOICE_SAFETENSORS_PREAD=0` to go back to memory-mapped reads.
+After a crash inside the model weight loader (`transformers/core_model_loading.py` in the crashed thread), later starts of the same version load weights one at a time (`HF_DEACTIVATE_ASYNC_LOAD=1`), which only makes loading slower. Set `HF_DEACTIVATE_ASYNC_LOAD=0` to opt back in to threaded loading.
 
 ### `NATIVE_ILLEGAL_INSTRUCTION`
 
-The engine hit an instruction this computer could not run (`0xC000001D` or `SIGILL`). The processor may lack a feature its libraries need, or a driver stopped on purpose. Send the in-app report with your processor model. On Windows it names the library that stopped.
-
-### `NATIVE_IN_PAGE_ERROR`
-
-Windows could not read part of a file the engine had mapped into memory (`0xC0000006 STATUS_IN_PAGE_ERROR`), usually a model file. The most common cause is a disk or paging-file read error; a failed write to a mapped file or memory pressure can also raise it, so the code alone does not rule out a defect. Keep VoiceStudio and its models on an internal drive (not a USB, network or sleeping external drive), check that drive for errors (`chkdsk`), and let Windows manage the paging file size. Then retry, and send the in-app report if it keeps happening on a healthy drive.
+The engine hit an instruction this computer could not run (`0xC000001D` or `SIGILL`). The processor may lack a feature its libraries need, or a driver stopped on purpose. Send the in-app report with your processor model.
 
 ### `NATIVE_CRASH`
 
-The engine crashed below Python with another native fault, such as `0xC0000374 STATUS_HEAP_CORRUPTION` or `0xC0000409 STATUS_STACK_BUFFER_OVERRUN`. Send the in-app report: it carries the exit code and, on Windows, the library that crashed.
+The engine crashed below Python with another native fault, such as `0xC0000374 STATUS_HEAP_CORRUPTION` or `0xC0000409 STATUS_STACK_BUFFER_OVERRUN`. Send the in-app report: it carries the exit code.
 
 ### `STARTUP_TIMEOUT_SILENT`
 
@@ -182,7 +162,7 @@ Another program holds the engine's port. See [Backend cannot bind its local port
 
 ### `ROCM_NOT_CONFIGURED`
 
-An AMD GPU needs ROCm, which is missing or incomplete. See [Windows ROCm](windows-rocm.md) or the [Linux guide](linux.md).
+An AMD GPU needs ROCm, which is missing or incomplete. See [AMD GPU (ROCm)](linux.md#amd-gpu-rocm).
 
 ## `bun dev` refuses to stop an unrelated process
 
@@ -201,13 +181,11 @@ Values set in the shell take precedence, including the older
 
 ## Backend cannot bind its local port
 
-Windows can reserve port ranges even when no process is listening. If the OS
-denies binding the default port 3900, Electron's managed backend selects another
+If the OS denies binding the default port 3900, Electron's managed backend selects another
 loopback port before launching; its API proxy and health checks follow that port
 automatically. Candidates advance by 1000, up to 16 alternatives, so additional
 app windows discover and attach to the same backend. A fresh launch retries the
-default after a fallback backend stops. This recovery is available on all desktop platforms.
-Occupied fallback ports must carry VoiceStudio's backend response marker before
+default after a fallback backend stops. Occupied fallback ports must carry VoiceStudio's backend response marker before
 attachment; unrelated listeners are skipped. This marker distinguishes services,
 not malicious processes running as the same local user.
 If an identified backend is still starting, Electron waits within its startup
@@ -219,13 +197,10 @@ the existing backend-attachment/conflict flow; VoiceStudio does not stop unrelat
 processes or change firewall rules.
 
 If the backend log ends with `FATAL: the operating system refused to let
-VoiceStudio listen on port …` (`[Errno 13]` / WinError 10013), the OS denied the
-bind rather than reporting a taken port. On Windows a possible cause is a
-reserved range (Hyper-V, WSL, Docker and WinNAT reserve them); another process
-holding the port exclusively gives the same error. List the reserved ranges with
-`netsh interface ipv4 show excludedportrange protocol=tcp` and set
-`OMNIVOICE_PORT` to a port outside every range that no other app uses. On
-macOS and Linux, ports below 1024 need elevated rights. A default launch already
+VoiceStudio listen on port …` (`[Errno 13]`), the OS denied the
+bind rather than reporting a taken port. Another process holding the port
+exclusively gives the same error, and ports below 1024 need elevated rights.
+Set `OMNIVOICE_PORT` to a free port of 1024 or above. A default launch already
 skips reserved ports on its own; this message appears only when the port was
 chosen explicitly.
 
@@ -248,13 +223,6 @@ Unknown or unverifiable ASR selections are skipped for automatic reference
 transcription. An explicitly selected OpenAI-compatible ASR provider retains its
 opt-in behavior; it does not need local model weights. Default ASR remains local.
 
-On Windows, a TTS model load that fails because another program (usually
-antivirus) is holding a model file is retried twice, and one that runs out of
-memory is retried once after idle models are released. If PyTorch cannot load
-one of its Windows libraries (`TORCH_DLL_LOAD_FAILED`), install the latest
-[Microsoft Visual C++ Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe),
-update the graphics driver, then restart VoiceStudio.
-
 Streaming and HTTP generation failures can identify these causes. Electron and
 web clients show the recovery guidance in the selected language; API clients
 receive a stable `docs_topic` and a safe fallback message, never private exception text.
@@ -273,8 +241,7 @@ next to it, and the backend's English text stays under **Details**.
 | --- | --- |
 | `GPU_ARCH_UNSUPPORTED` | The installed PyTorch build cannot run kernels on this GPU. Select CPU in Settings → Performance & Device, or use a PyTorch build compatible with the GPU. |
 | `HOST_MEMORY_EXHAUSTED` | The machine ran out of system memory, so the engine could not finish. Close other memory-heavy apps, unload unused models with **Flush models**, render a shorter passage, or select a lighter TTS engine. On Windows, enlarging the page file also helps. A CPU-only machine has no GPU memory to free — this is RAM, not VRAM. Preparing a voice-clone reference on the CPU takes about 0.75 GB plus 0.07 GB per second of clip, so VoiceStudio refuses up front when free RAM plus swap cannot hold it: use a 3-10 second reference. Set `OMNIVOICE_SKIP_REF_MEMORY_CHECK=1` to skip that check. |
-| `DISK_FULL` | The drive holding VoiceStudio's data, model cache or temp folder is full (`[Errno 28] No space left on device`, `Disk quota exceeded`, or Windows `WinError 112`). Free space on that drive — Settings → Storage shows disk usage, clears temporary files and lists the largest models — then try again. Transcription, generation and dubbing all report this class instead of a generic internal error. |
-| `WINDOWS_APP_CONTROL_BLOCKED` | Windows application control blocked a required file. Ask the administrator to allow the trusted VoiceStudio runtime, then restart the app. |
+| `DISK_FULL` | The drive holding VoiceStudio's data, model cache or temp folder is full (`[Errno 28] No space left on device`, or `Disk quota exceeded`). Free space on that drive — Settings → Storage shows disk usage, clears temporary files and lists the largest models — then try again. Transcription, generation and dubbing all report this class instead of a generic internal error. |
 | `AUDIO_IO_FAILED` | Check the audio format, free disk space, and file permissions; review the folder in Settings → Storage. |
 | `ENGINE_DEPENDENCY_MISSING` | A Python package the engine imports is not installed. Open Model Catalogue, select the engine and use **Install / Repair**, then restart VoiceStudio. Terminal: retrying the same request fails the same way. |
 | `REFERENCE_STT_MISSING` | The voice has no transcript and no speech-to-text model is installed to write one. Type the reference clip's words into the transcript box (clips up to 20 seconds), or install and select a speech-to-text model in Model Catalogue. |
@@ -319,7 +286,7 @@ retry.
 **Cause:** WhisperX (and a couple of its transitive deps) still imports
 `pkg_resources`, which `setuptools >= 80` dropped. `pyproject.toml` pins
 `setuptools>=75,<80` so it stays present — but the venv can still lose it two
-other ways: **(a)** antivirus (commonly Windows Defender) quarantines
+other ways: **(a)** antivirus quarantines
 `pkg_resources`' files, or **(b)** a partial/interrupted extract. In both cases
 setuptools' *metadata* remains, so `uv`/`pip` report it "already satisfied" and
 a plain install **no-ops** — the files are never restored.
@@ -332,8 +299,7 @@ uv pip install --reinstall 'setuptools>=75,<80'
 ```
 
 then restart. If it recurs, your antivirus is removing the files again — add the
-backend **`.venv`** folder to its exclusions (Windows Security → Virus & threat
-protection → Exclusions). The app's auto-repair now uses `--reinstall` too, so a
+backend **`.venv`** folder to its exclusions. The app's auto-repair now uses `--reinstall` too, so a
 fresh install heals itself.
 
 **Linked issues:** [#58](https://github.com/debpalash/VoiceStudio/issues/58),
@@ -430,9 +396,7 @@ tolerates that reserved-memory gap, so 8 GB-installed machines pass.
 **Fix:** update to the latest release. If your machine is genuinely below the
 minimum and you accept the out-of-memory risk (long dubs may crash), set
 `OMNIVOICE_RAM_PREFLIGHT=0` before launching — the hard block becomes a
-warning. On Windows run PowerShell
-`[Environment]::SetEnvironmentVariable('OMNIVOICE_RAM_PREFLIGHT','0','User')`
-and relaunch; on macOS/Linux export it in the shell that starts the app. (The
+warning. Export it in the shell that starts the app. (The
 in-app Settings panel can't help here — this blocker appears before setup
 completes.)
 
@@ -483,17 +447,6 @@ itself does not grant access.
 3. Open **Model Catalogue**, review and accept the PocketTTS terms locally,
    then retry. VoiceStudio stores this acknowledgement only on your machine.
 
-## 3. Gatekeeper quarantine on macOS
-
-**Symptom:** "VoiceStudio.app is damaged and can't be opened."
-
-**Cause:** Gatekeeper cannot verify the app's Apple Developer identity — the
-build is unsigned or ad-hoc signed (local `bun run dist` packages, or a release
-published without notarization; signing and notarization run in
-`electron-release.yml` when the Apple credentials are configured).
-
-**Fix:** see [macos.md#gatekeeper-quarantine](macos.md#gatekeeper-quarantine).
-
 ## 4. Linux: blank window or GPU errors
 
 **Symptom:** the Linux app window opens blank, or the terminal shows GPU
@@ -507,19 +460,6 @@ archived Tauri app, which rendered with WebKitGTK.)
 **Fix:** launch once with `--disable-gpu` (and on Wayland, optionally
 `--ozone-platform=x11`) — see
 [linux.md#appimage-white-screen-on-fedora-44--ubuntu-2404](linux.md#appimage-white-screen-on-fedora-44--ubuntu-2404).
-
-## 5. Windows Triton / torch.compile OOM
-
-**Symptom:** the first synthesis call fails with `OutOfMemoryError: CUDA out
-of memory` or `RuntimeError: Triton compilation failed`, especially on
-<16 GB VRAM GPUs.
-
-**Cause:** the engine's `torch.compile` step compiles Triton kernels with a
-peak memory footprint that exceeds free VRAM. Windows-only quirk.
-
-**Fix:** see [windows.md#torch-compile-oom](windows.md#torch-compile-oom).
-
-**Linked issue:** [#65](https://github.com/debpalash/VoiceStudio/issues/65)
 
 ## GPU self-test failed
 
@@ -541,7 +481,7 @@ Sidecar engines, which run in their own environments, don't use this result.
 
 **Cause:** the PyTorch build VoiceStudio ships (the cu128 build) includes kernels only for compute capability 7.0 and newer. A driver update does not add them. PyTorch's CUDA 12.6 build still does (compute capability 5.0 and up), and PyTorch 2.15 drops that build.
 
-**Fix (desktop app):** nothing to do. On Windows and Linux x64, runtime setup selects it when every NVIDIA card is compute capability 5.0 to 6.x (GTX 900/1000 series) and the driver is 525 or newer and installs `torch 2.10.0+cu126` from `download.pytorch.org/whl/cu126` instead of the cu128 build. An existing cu128 runtime is switched the next time setup runs, which re-downloads PyTorch (about 3 GB). Setup then checks that `torch.cuda.is_available()` is true and that the build has kernels for the card; if not, it keeps the CPU build, writes the reason to the setup log and `.runtime-torch-fallback` in the runtime folder, and the GPU report shows it as `torch_fallback`. Set `OMNIVOICE_TORCH_VARIANT=cuda` to keep the cu128 build or `cpu` to force the CPU build. Kepler (3.x) cards, hosts with any Volta or newer card next to an older one, older drivers, macOS and Linux ARM keep cu128 or CPU, and the repair advice then points to Vulkan engines or CPU instead. Docker images, source setups and sidecar engines are unchanged.
+**Fix (desktop app):** nothing to do. On Linux x64, runtime setup selects it when every NVIDIA card is compute capability 5.0 to 6.x (GTX 900/1000 series) and the driver is 525 or newer and installs `torch 2.10.0+cu126` from `download.pytorch.org/whl/cu126` instead of the cu128 build. An existing cu128 runtime is switched the next time setup runs, which re-downloads PyTorch (about 3 GB). Setup then checks that `torch.cuda.is_available()` is true and that the build has kernels for the card; if not, it keeps the CPU build, writes the reason to the setup log and `.runtime-torch-fallback` in the runtime folder, and the GPU report shows it as `torch_fallback`. Set `OMNIVOICE_TORCH_VARIANT=cuda` to keep the cu128 build or `cpu` to force the CPU build. Kepler (3.x) cards, hosts with any Volta or newer card next to an older one, older drivers, macOS and Linux ARM keep cu128 or CPU, and the repair advice then points to Vulkan engines or CPU instead. Docker images, source setups and sidecar engines are unchanged.
 
 **What else works:** PyTorch engines run on the CPU if the CUDA 12.6 build cannot drive the card. Engines with their own Vulkan runtime (audio.cpp, CosyVoice GGUF, OmniVoice GGUF) can use the GPU; **Settings → GPU acceleration** lists them. Install one under **Settings → Models**. See [audio.cpp](../engines/audio-cpp.md).
 
@@ -564,7 +504,7 @@ torch` die with a native access violation rather than a Python traceback.
 
 **Cause:** the `torch 2.8.0+cu128` build that VoiceStudio 0.5.7 and earlier
 pinned. It advertises `sm_120` in `torch.cuda.get_arch_list()` and runs CUDA
-fine on some Blackwell cards, but the Windows machines in #1931 fault inside
+fine on some Blackwell cards, but the machines in #1931 fault inside
 `import torch` itself, natively, before Python can raise. Torch 2.9 and later
 do not.
 
@@ -611,9 +551,8 @@ engine choice. Models still load on demand when requested.
 `python-build-standalone` from GitHub. Common in China, intermittently in
 Russia, sometimes on corporate proxies.
 
-**Fix:** see [linux.md#restricted-networks-china--russia](linux.md#restricted-networks-china--russia)
-(same env vars work on macOS and Windows — `UV_PYTHON_INSTALL_MIRROR`,
-`UV_HTTP_TIMEOUT=60`, `UV_HTTP_RETRIES=5`, `UV_PYTHON_PREFERENCE=only-system`).
+**Fix:** see [linux.md#restricted-networks-china--russia](linux.md#restricted-networks-china--russia) (`UV_PYTHON_INSTALL_MIRROR`, `UV_HTTP_TIMEOUT=60`, `UV_HTTP_RETRIES=5`,
+`UV_PYTHON_PREFERENCE=only-system`).
 
 **Linked issues:**
 [#57](https://github.com/debpalash/VoiceStudio/issues/57),
@@ -696,28 +635,15 @@ prebuilt image via `docker run -e`) and list the UI's origin in
 `OMNIVOICE_ALLOWED_ORIGINS` — see
 [docker.md#lan-access](docker.md#lan-access).
 
-## 9. Apple Silicon `mlx-whisper` unavailable on Intel mac
+## 10. Transcription cannot load cuDNN 8
 
-**Symptom:** on an Intel mac, VoiceStudio logs `mlx-whisper backend unavailable;
-falling back to faster-whisper`.
-
-**Cause:** `mlx-whisper` and `mlx-audio` only build for arm64 (Apple Silicon).
-
-**Fix:** none needed on Apple Silicon setups that log this transiently. Note
-that Intel Macs can no longer run the local backend at all — PyTorch dropped
-Intel-Mac wheels, so this entry only applies to historical installs (see
-[macos.md](macos.md) and
-[#889](https://github.com/debpalash/VoiceStudio/issues/889)).
-
-## 10. Windows: `Could not locate cudnn_ops_infer64_8.dll` during transcription
-
-**Symptom:** on Windows + NVIDIA, transcription/dubbing fails and the backend
-log shows `Could not locate cudnn_ops_infer64_8.dll`. Model Catalogue (ASR tab) shows
+**Symptom:** on NVIDIA, transcription/dubbing fails and the backend
+log shows that `libcudnn_ops_infer.so.8` could not be loaded. Model Catalogue (ASR tab) shows
 WhisperX or faster-whisper selected.
 
 On builds before this was fixed, the failure looked much worse than a failed
 transcribe: CTranslate2 aborts the **process** rather than raising, so the whole
-backend died with `exit code -1073740791` (`0xC0000409`) and no error, the app
+backend died with no error, the app
 restarted it, and the next attempt killed it again
 ([#1371](https://github.com/debpalash/VoiceStudio/issues/1371)). VoiceStudio now
 checks whether cuDNN 8 will load *before* selecting a CTranslate2 engine and
@@ -729,7 +655,7 @@ The repair below is still worth doing to get WhisperX back.
 
 **Cause:** WhisperX and faster-whisper run on **CTranslate2**, which needs
 **cuDNN 8**, but PyTorch 2.8 ships cuDNN 9. VoiceStudio side-loads a cuDNN-8 copy
-from `.venv\Lib\site-packages\cudnn8_compat\` — but the step that installs that
+from `.venv/lib/pythonX.Y/site-packages/cudnn8_compat/` — but the step that installs that
 folder only ever lived in the dev-loop setup script, which isn't bundled into
 the packaged app. **Packaged installs never had these libraries at all**, so
 reinstalling never fixed it ([#827](https://github.com/debpalash/VoiceStudio/issues/827)).
@@ -739,7 +665,7 @@ cuDNN-8 wheel (about 700 MB), checks it against its published SHA-256 and adds
 it to the backend venv ([#869](https://github.com/debpalash/VoiceStudio/pull/869)).
 The download resumes where it stopped and switches between PyPI and the regional
 mirror when one stalls ([#4901](https://github.com/debpalash/VoiceStudio/issues/4901)).
-CPU, AMD and Apple machines skip it.
+CPU and AMD machines skip it.
 
 If it still can't be fetched, setup finishes without it and writes the reason to
 the setup log. Transcription then runs without the NVIDIA GPU for WhisperX and
@@ -749,14 +675,12 @@ libraries sooner (or offline, or on a restricted network), install them into the
 backend venv by hand, then restart:
 
 ```
-uv pip install --no-deps --python .venv\Scripts\python.exe --target .venv\Lib\site-packages\cudnn8_compat nvidia-cudnn-cu12==8.9.7.29
+uv pip install --no-deps --python .venv/bin/python --target .venv/lib/pythonX.Y/site-packages/cudnn8_compat nvidia-cudnn-cu12==8.9.7.29
 ```
-
-(On Linux the target is `.venv/lib/pythonX.Y/site-packages/cudnn8_compat`.)
 
 Or sidestep cuDNN 8 entirely: switch the ASR backend to **PyTorch Whisper** in
 **Model Catalogue** (ASR tab → **Use**). It runs on PyTorch's own stack (cuDNN 9, bundled with
-torch) and needs no cuDNN-8 DLL — it loads its Whisper pipeline on demand (no
+torch) and needs no cuDNN 8 library — it loads its Whisper pipeline on demand (no
 extra env var).
 
 ## 11. IndexTTS / CosyVoice / ChatterboxTTS clash
@@ -790,7 +714,7 @@ that mentions `torch` and a `download.pytorch.org` (or `download-r2.pytorch.org`
 URL — e.g. `Failed to download torch==2.10.0+cu128 …win_amd64.whl`. The app then
 won't launch.
 
-**Cause:** on Windows/Linux NVIDIA machines, VoiceStudio installs the CUDA PyTorch
+**Cause:** on NVIDIA machines, VoiceStudio installs the CUDA PyTorch
 build (`torch` + `torchaudio`) from PyTorch's own index. That CUDA wheel is
 large (~2.5 GB), so a flaky or restricted network drops it partway. This is a
 download/network problem, **not** a bug in VoiceStudio. The install fetches the
@@ -814,7 +738,7 @@ still checked against its pinned hash.
 If it keeps failing, or a download stays stuck for five minutes, click **Install the
 CPU version instead** on the setup screen. It's a much smaller download, and everything
 works, but voices generate more slowly. The choice is saved in
-`~/.config/omnivoice/env` (`%USERPROFILE%\.config\omnivoice\env` on Windows), which
+`~/.config/omnivoice/env`, which
 uninstalling the app does not remove. While setup shows **CPU build (set by you)** on an
 NVIDIA computer, click **Use the GPU build instead** under it to forget the saved choice
 before installing (#4730). Launching with `OMNIVOICE_TORCH_VARIANT=cuda` only
@@ -823,8 +747,8 @@ overrides that one launch: the saved CPU entry stays until a GPU install finishe
 the cu126 build the button would pick. To clear it by hand, delete the
 `OMNIVOICE_TORCH_VARIANT=cpu` line from that file.
 
-If you don't have an NVIDIA GPU, you don't need the CUDA build at all — a CPU /
-Apple-Silicon install skips this index entirely. Electron source and packaged
+If you don't have an NVIDIA GPU, you don't need the CUDA build at all — a CPU
+install skips this index entirely. Electron source and packaged
 setup select CPU wheels when no NVIDIA driver is detected. Set
 `OMNIVOICE_TORCH_VARIANT=cpu` before `bun run setup:api` or the packaged install
 action to choose them explicitly; see [CPU setup](../../electron/README.md#running-without-a-gpu).
@@ -841,20 +765,18 @@ compute device is `cpu`.
 
 **Cause:** the default install has the NVIDIA CUDA build of PyTorch (or the
 CPU-only build when no NVIDIA driver is present), and neither can drive AMD GPUs. This is not a driver problem on your side.
-ROCm is opt-in on Linux and Windows (macOS has no ROCm), so the installer never
-picks it on its own; the setup screen's GPU check names the installed build and
-the opt-in for your OS. **Settings → Performance → GPU acceleration** lists
-the GPUs Windows or Linux sees and which engines can use a GPU. It shows
+ROCm is opt-in, so the installer never picks it on its own; the setup
+screen's GPU check names the installed build and the opt-in. **Settings → Performance → GPU acceleration** lists
+the GPUs Linux sees and which engines can use a GPU. It shows
 the installed PyTorch build separately from the adapter detected by Vulkan
 for OmniVoice GGUF. **Active (PyTorch)** can show **CPU** while a GGUF
 self-test confirms speech generation on the GPU. **Usage unavailable** in
 the live monitor means VoiceStudio has no GPU utilization reading. The
-memory allocated by PyTorch excludes the separate GGUF process. On Apple
-Silicon the percentage is the macOS reading for the whole Mac. **App VRAM**
+memory allocated by PyTorch excludes the separate GGUF process. **App VRAM**
 counts only PyTorch memory in VoiceStudio's main process, so it leaves out
 engines that run in their own process.
 
-**Voice cloning on Windows and Linux x64** can use a Radeon through Vulkan
+**Voice cloning on Linux x64** can use a Radeon through Vulkan
 even with CPU-only PyTorch. In the desktop installer, set **Settings →
 Performance → Processing device** to **Auto** and restart the app. Choose
 **OmniVoice (GGUF)** in **Settings → Models** and [run its self-test](../engines/omnivoice-gguf.md#checking-vulkan-on-your-machine).
@@ -863,10 +785,7 @@ the device override shown below it.
 
 **For PyTorch engines**
 
-- **Windows:** eligible Windows 11 Radeon cards, including selected RDNA 2
-  models, can opt into [Windows ROCm setup](windows-rocm.md). Engines with
-  independent runtimes such as audio.cpp can also use Vulkan.
-- **Linux:** set `OMNIVOICE_TORCH_VARIANT=rocm` and run setup again, or use the
+- Set `OMNIVOICE_TORCH_VARIANT=rocm` and run setup again, or use the
   ROCm Docker image — [linux.md — AMD GPU (ROCm)](linux.md#amd-gpu-rocm). The
   ROCm build supports RX 9000 (RDNA4) cards natively; do not set
   `HSA_OVERRIDE_GFX_VERSION=11.0.0` for them. If the
@@ -878,22 +797,21 @@ the device override shown below it.
 
 ## 12c. Intel Arc (XPU): model load fails, or every generation fails after one out-of-memory error
 
-**Symptom (load):** with a PyTorch `+xpu` build on Windows, every model load
+**Symptom (load):** with a PyTorch `+xpu` build, every model load
 fails and the log shows `doesn't support querying the available free memory`.
 
 **Symptom (after OOM):** one generation fails with
 `UR_RESULT_ERROR_OUT_OF_DEVICE_MEMORY` or `XPU out of memory`. After that, every
 generation fails the same way until the app restarts.
 
-**Cause:** the Arc Windows driver does not implement the free-memory query that
+**Cause:** the Arc driver does not implement the free-memory query that
 model loading calls. Separately, the failed request's memory used to stay held
 after an out-of-memory error.
 
 **Fix:** update VoiceStudio. Free memory is now estimated from total minus
 reserved, and the failed request's memory is released right after the error.
 If generations still run out of memory, use a smaller model or shorter text,
-or press **Flush** to unload models. Intel Arc support is experimental — see
-[windows.md — GPU support](windows.md#gpu-support).
+or press **Flush** to unload models. Intel Arc support is experimental.
 
 ## 13. Stuck on the download page / incomplete model cache ("only `refs/`")
 
@@ -919,8 +837,8 @@ time.
 
 **Fix — force a clean re-download:**
 
-1. **Fully quit VoiceStudio.** Check Task Manager (Windows) / Activity Monitor
-   (macOS) and end any leftover `omnivoice` / `python` process — a half-running
+1. **Fully quit VoiceStudio.** Check `ps` or your system monitor
+   and end any leftover `omnivoice` / `python` process — a half-running
    one keeps the cache locked.
 2. **Delete the incomplete model folder(s) entirely** from the HF cache (the
    whole `models--…` folder, not just `refs/`). Leave other models alone:
@@ -945,8 +863,7 @@ order:
   again**. To pin a mirror yourself, pick one in the same panel (or the
   quick-pick the first-run system check offers when nothing is reachable), or
   set it as an env var before launching and relaunch:
-  - macOS/Linux: `export HF_ENDPOINT=https://hf-mirror.com`
-  - Windows (PowerShell): `[Environment]::SetEnvironmentVariable("HF_ENDPOINT","https://hf-mirror.com","User")`
+  - `export HF_ENDPOINT=https://hf-mirror.com`
 
   Automatic selection checks model-file metadata, so a mirror that only
   redirects to the official host without supplying download metadata is not
@@ -1052,8 +969,8 @@ change the multiplier, or `0` to keep only the fixed floor. Invalid, negative
 or non-finite settings fall back to defaults. Duration comes from a local-only
 ffprobe check bounded to 10 seconds; unavailable duration uses the floor.
 
-Queueing, model loading and child inference share one deadline. Sidecars,
-including the Windows ROCm proxy, and whisper.cpp use its remaining time rather
+Queueing, model loading and child inference share one deadline. Sidecars
+and whisper.cpp use its remaining time rather
 than a separate five- or ten-minute ceiling. Calls directly to an isolated
 engine without a route guard retain `OMNIVOICE_ASR_RECV_TIMEOUT_S` as their
 floor (default 600 seconds). Progress does not extend the deadline; timed-out
@@ -1157,7 +1074,7 @@ call.
 
 > **Seeing "The backend crashed (exit code …)" instead?** That's the other
 > failure mode: the backend **process died** (native CUDA abort, out-of-memory
-> kill, DLL crash) rather than hanging. Newer desktop builds detect the death,
+> kill, native library crash) rather than hanging. Newer desktop builds detect the death,
 > restart the backend automatically (giving up after 3 crashes in 10 minutes),
 > and show a crash notice with a **View crash details** button (exit code +
 > the last error output). Use **Report this bug** from that notice — the crash
@@ -1206,10 +1123,7 @@ disk changes, and shutdown joins any in-progress launch before stopping it.
 They no longer launch a second backend that fails on port 3900, leave a
 misleading crash notice, delete an environment from under a starting child,
 or orphan one on exit. Quitting also interrupts a first-run `uv` install
-instead of waiting for a long download to finish. Unix builds give backend
-lifespan cleanup a bounded SIGTERM grace period; Windows' hidden backend has no
-console, so its initial stop is best-effort and may proceed directly to the
-bounded forced tree cleanup. Surviving subprocess engines cannot retain ports
+instead of waiting for a long download to finish. Backend lifespan cleanup gets a bounded SIGTERM grace period. Surviving subprocess engines cannot retain ports
 or files (#1635).
 
 ## 14c. "Can't reach the backend" in a browser — `bun run dev`, Docker, or LAN share
@@ -1253,8 +1167,7 @@ make the backend **self-forensicate**, and the dev runner adds bounded recovery:
 
 Where the forensics live: `omnivoice.log`, `run_sentinel.json`, and
 `last_run_crash.json` are all in the backend's data folder
-(`~/Library/Application Support/OmniVoice` on macOS, `%APPDATA%\OmniVoice` on
-Windows, `~/.omnivoice` on Linux, or `$OMNIVOICE_DATA_DIR` — the Docker image
+(`~/.omnivoice`, or `$OMNIVOICE_DATA_DIR` — the Docker image
 mounts it as the `omnivoice_data` volume).
 
 ### Google Colab: the UI loads but every action fails with 403
@@ -1281,7 +1194,7 @@ to act on or to put in a bug report.
 **Cause:** the message was wrong *and* evidence-free. The backend was not
 starting up and had not merely stopped — it had **failed to start**, and the
 desktop shell knew exactly why: it holds the exit code plus a ~30-line tail of
-the backend's stderr, or the specific reason setup refused (an Intel Mac, a
+the backend's stderr, or the specific reason setup refused (a
 failed `uv sync`, a network blocking GitHub). The UI could not read that
 diagnosis, so every distinct failure collapsed into the same generic sentence.
 
@@ -1292,8 +1205,8 @@ because the backend could not start, you get:
   it names what happened rather than guessing.
 - **A "See why" notice** whose details dialog shows the exit code and the
   captured stderr tail verbatim, plus the same actionable hints the setup
-  screen gives (broken venv, blocked GitHub, port in use, unsupported Intel
-  Mac — where retrying can never help, no Retry is suggested).
+  screen gives (broken venv, blocked GitHub, port in use, unsupported
+  platform — where retrying can never help, no Retry is suggested).
 - **A "Report" button** that opens a prefilled GitHub issue with that output
   already attached, with your home directory path replaced by `~` and any
   credential-shaped strings redacted before anything leaves the machine.
@@ -1310,95 +1223,6 @@ block in the [Linux source-build guide](linux.md#building-from-source).
 
 **Still stuck?** Open the details, copy the output, and file it with **Report**
 — that output is the thing that makes the failure diagnosable.
-
-## 15. Archived Tauri app: stuck at "preparing" after a crash (Windows)
-
-This entry covered a corrupted WebView2 profile in the archived Tauri app
-(`IPC custom protocol failed, Tauri will now use the postMessage interface
-instead`, issue #879). The Electron app does not use WebView2. Install Electron
-with the [migration guide](../electron-migration.md); if the Electron app hangs
-at startup, see [14d](#14d-cant-reach-the-local-voicestudio-backend-when-the-backend-never-started).
-
-## 16. macOS: microphone permission never prompts, VoiceStudio never appears in System Settings
-
-**Symptom:** clicking record shows "Microphone access denied. macOS: open
-System Settings → Privacy & Security → Microphone and enable VoiceStudio" —
-but VoiceStudio never appears in that list, so there's nothing to enable.
-`NSMicrophoneUsageDescription` is present in the app's `Info.plist`, and
-resetting the permission (`tccutil reset Microphone
-com.voicestudio.desktop`) followed by a relaunch changes nothing — no
-system prompt ever appears.
-
-**Cause:** the app bundle was missing the Hardened Runtime *entitlement* for
-microphone access. Hardened Runtime blocks microphone hardware access unless
-`com.apple.security.device.audio-input` is present in the signed binary's
-entitlements — regardless of `Info.plist`'s `NSMicrophoneUsageDescription`
-(that only supplies the prompt *text*). Without the entitlement, macOS's TCC
-layer never registers a request, which is exactly why the app never appears in
-the System Settings list. (Diagnosed in the archived Tauri app by
-[@MahdiHedhli](https://github.com/MahdiHedhli).)
-
-**Fix:** fixed since the release after v0.3.12
-([#1016](https://github.com/debpalash/VoiceStudio/pull/1016)); the Electron app
-signs with the same entitlement (`electron/build/entitlements.mac.plist`).
-Update and live recording works, with a normal macOS permission prompt on
-first use.
-
-**Workaround on older builds (≤ v0.3.12):** record your voice sample in any
-other app (Voice Memos, QuickTime, etc.) and upload the resulting file in
-VoiceStudio instead of using live recording — upload-based cloning is
-unaffected and works normally.
-
-**Linked issue:** [#1013](https://github.com/debpalash/VoiceStudio/issues/1013)
-
-> **Tip:** current builds surface the live OS grant state in-app — **Settings →
-> Permissions** shows whether the microphone (and, on macOS, Accessibility) is
-> granted, denied, or not asked yet, with an **Open Settings** button that
-> deep-links the exact OS pane described above. The dictation blocker rechecks
-> Accessibility while it is visible and closes as soon as macOS reports the grant.
-
-## 17. Windows: backend won't start with a non-English (CJK) username — `UnicodeDecodeError` in `site`
-
-**Symptom:** the app never gets past first-run setup / "starting_backend", and
-the backend log shows the interpreter dying before any VoiceStudio code runs:
-
-```
-Fatal Python error: init_import_site: Failed to import the site module
-  File "<frozen site>", line 188, in addpackage
-UnicodeDecodeError: 'gbk' codec can't decode byte 0x80 in position 11: illegal multibyte sequence
-```
-
-**Cause:** Python 3.11's `site` module opens every `.pth` file in
-`site-packages` using the ANSI code page — even with `PYTHONUTF8=1` set. When
-the managed environment lives under a Windows user profile whose account name
-contains non-ASCII characters (most commonly CJK), or a source checkout sits in
-a non-ASCII folder (for example a Thai folder name on a `cp874` system),
-`uv sync`'s editable install `.pth` embeds that path in UTF-8, which is rarely
-a valid byte sequence in the active ANSI code page (`gbk`, `shift_jis`,
-`cp874`, etc.), and the interpreter can never start (#1783). In a source
-checkout, `bun run dev` and `bun run setup:api` fail with
-``Querying Python at `…\.venv\Scripts\python.exe` failed``.
-
-**Fix:** VoiceStudio now rewrites those `.pth` entries to ASCII-only paths after
-each runtime install and before each launch, so existing environments recover
-on the next start. Source checkouts get the same repair: `bun run setup:api`
-heals `.venv` before every `uv` step, and `bun run dev` / `bun run dev:api`
-heal it before starting the backend, so a manual `uv sync` is covered too. If the backend still cannot start, keep the app
-environment on an ASCII-only path. On the first-run
-setup screen, press **Change…** beside **App environment** and pick a folder
-such as `C:\VoiceStudio` before setup starts. An environment that cannot start
-fails VoiceStudio's runtime check, so setup opens again: choose an ASCII-only
-App environment location there. The broken environment is left in place for
-manual removal.
-
-The archived Tauri app's automatic 8.3 short-path relocation and its
-`env_dir` / `portable.path` overrides do not apply to the Electron app.
-
-Re-enabling 8.3 short filenames (`fsutil 8dot3name`) is deliberately **not**
-recommended: the setting is per-volume and only affects directories created
-*after* it's changed, so it does nothing for a folder that already exists.
-
-**Linked issue:** [#1783](https://github.com/debpalash/VoiceStudio/issues/1783) (auto-captured from [#1771](https://github.com/debpalash/VoiceStudio/issues/1771))
 
 ## Dub: "translation engine needs the optional … package"
 
@@ -1474,13 +1298,12 @@ download stalled or resumed. Attach those lines to a bug report.
 | Host | What |
 |---|---|
 | `files.pythonhosted.org` (PyPI) | Most packages, and on Linux the `nvidia-*` CUDA libraries (~3 GB) |
-| `download-r2.pytorch.org` (PyTorch) | `torch`, `torchaudio`, `torchvision` on Windows and Linux x64. On Windows the CUDA `torch` wheel is one file of about 3 GB |
+| `download-r2.pytorch.org` (PyTorch) | `torch`, `torchaudio`, `torchvision` on Linux x64 |
 
 **Why it can be slow:** uv downloads each file over a single connection, and it
 cannot resume a file that stopped partway. A speed test opens many connections
 at once, so a network or CDN that limits each connection looks fast in a speed
-test and slow here. One large file (the Windows CUDA `torch` wheel) then decides
-the total time.
+test and slow here. One large file then decides the total time.
 
 **Large wheels use several connections:** before uv runs, setup asks uv which
 wheels it still has to download and fetches every one larger than 64 MB itself,
@@ -1524,8 +1347,7 @@ normally.
    after 45 seconds without data.
 2. **If it stalls, cancel and retry.** Finished files are kept.
 3. **Use a VPN or a proxy.** Setup uses your system proxy; to force one, set
-   `HTTPS_PROXY` (macOS/Linux: `export HTTPS_PROXY=http://host:port`; Windows
-   PowerShell: `[Environment]::SetEnvironmentVariable("HTTPS_PROXY","http://host:port","User")`),
+   `HTTPS_PROXY` (`export HTTPS_PROXY=http://host:port`),
    then restart VoiceStudio.
 4. **No NVIDIA GPU, or you don't need it?** The CPU build skips the large CUDA
    downloads. Setup picks it when no NVIDIA driver is found; set
@@ -1541,7 +1363,7 @@ against the hash pinned in `uv.lock`. The setup log names the mirror. With
 mirror at the same time (one request each, 6-second limit, no retries) and
 uses the mirror only when it answers and is clearly faster. Any doubt keeps
 `files.pythonhosted.org`; the setup log line `PyPI speed check: ...` shows the
-result. On Windows and Linux the same check runs separately for PyTorch's
+result. The same check runs separately for PyTorch's
 server (`PyTorch speed check: ...`), because one can be blocked while the other
 is fine. **Global** never runs the checks; **China** always uses the mirror. If the
 mirror fails, setup retries once from `files.pythonhosted.org` and keeps every
@@ -1585,8 +1407,6 @@ Default locations of the retained log (portable/profile configurations may diffe
 
 | Platform | Location |
 |---|---|
-| macOS | `~/Library/Application Support/VoiceStudio/setup.log` |
-| Windows | `%APPDATA%\VoiceStudio\setup.log` |
 | Linux | `~/.config/VoiceStudio/setup.log` |
 
 The log includes attempt times, phases, download hosts, effective uv timeouts,
@@ -1633,10 +1453,10 @@ setup log if it repeats; completed downloads are retained.
 
 **Symptom.** The desktop app stays on "starting backend", `/health` returns 503,
 and the backend log ends inside the `ml_imports` phase — often with a native
-crash (exit code `0xffffffff` / `-1073741819`) rather than a Python traceback.
+crash rather than a Python traceback.
 
 **Cause.** Unknown so far. The pinned torch build does ship `sm_120` kernels,
-and some of these cards run CUDA on it. On the Windows machines in #1931,
+and some of these cards run CUDA on it. On the machines in #1931,
 `import torch` crashes natively before VoiceStudio can inspect anything, so all
 the app can show is that the backend never started. Moving to torch 2.9.x fixed
 it for those users.
@@ -1669,31 +1489,6 @@ in the same phase. Update VoiceStudio, or delete that line in
 on every platform, in Docker, and in CI, so it is a deliberate decision rather
 than a patch. Track it in [#1931](https://github.com/debpalash/VoiceStudio/issues/1931).
 
-## Windows Smart App Control blocks an engine DLL (`An Application Control policy has blocked this file`)
-
-On Windows 11, Smart App Control (or a WDAC/AppLocker policy on a work PC) can
-let the engine's `python.exe` start and then block a DLL it loads, for example
-`ImportError: DLL load failed while importing _sqlite3: An Application Control
-policy has blocked this file`. The engine runtime is made of thousands of DLLs
-built and published by other projects — the Python interpreter and packages
-such as PyTorch, NumPy and ONNX Runtime — and many of them are unsigned. Signing
-VoiceStudio's installer does not sign those files, so Smart App Control can
-block one even when the app itself is trusted (#3209, #1779). Smart App Control
-has no per-app exceptions. Your options:
-
-- **Turn Smart App Control off** in Windows Security → App & browser control →
-  Smart App Control settings, then restart VoiceStudio. Current Windows
-  updates can turn it back on from the same page; older Windows versions may
-  need a reset to re-enable it.
-- **Keep it on and run the engine where it does not apply:** a WSL2 Linux distro
-  or [Docker](docker.md) on the same PC (both run Linux binaries, which Smart App
-  Control does not check), or another computer, then connect to it in
-  Settings → Sharing → **Remote backend** ([remote-gpu.md](../remote-gpu.md)).
-  A source checkout on Windows itself does not help: it downloads the same
-  Python packages.
-- **Work PC:** ask IT to allow VoiceStudio's runtime folder in the
-  application-control policy.
-
 ## Uninstalling / removing all of VoiceStudio's data
 
 VoiceStudio is fully local — no accounts, no services, nothing to deactivate. To
@@ -1701,14 +1496,11 @@ reclaim disk space or fully remove it, run the uninstaller, which lists every
 VoiceStudio folder with its size (dry-run first) and deletes on `--yes`:
 
 ```bash
-scripts/uninstall.sh            # macOS/Linux — dry-run
+scripts/uninstall.sh            # dry-run
 scripts/uninstall.sh --yes      # delete app data/env/config/logs
 scripts/uninstall.sh --yes --models   # also delete the shared HF model cache
 ```
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\uninstall.ps1 -Yes   # Windows
-```
 
 The two big folders are the **model cache** (Hugging Face weights, several GB)
 and the **managed Python env** (`project/.venv`, a few GB). The complete
@@ -1740,7 +1532,7 @@ Per-engine receive overrides include `OMNIVOICE_CONFUCIUS4_RECV_TIMEOUT_S`, `OMN
 
 ### FFprobe alongside FFmpeg
 
-When FFprobe is not on PATH, VoiceStudio also checks beside the selected FFmpeg binary. Parent folders named `ffmpeg` remain unchanged; only the executable name becomes `ffprobe` (or `ffprobe.exe` on Windows).
+When FFprobe is not on PATH, VoiceStudio also checks beside the selected FFmpeg binary. Parent folders named `ffmpeg` remain unchanged; only the executable name becomes `ffprobe` .
 
 ### Environment file encoding
 
@@ -1779,53 +1571,35 @@ not download or load model weights.
 
 ### Native backend crashes in Electron
 
-Crash details and bug reports keep the raw exit code and name recognized Windows
-faults (for example, `3221225477 (0xC0000005 STATUS_ACCESS_VIOLATION)`). The signed
-Windows representation `-1073741819` identifies the same fault. SIGSEGV and SIGILL
-are also identified as native faults, as are `0xC0000006 STATUS_IN_PAGE_ERROR`,
-`0xC0000374 STATUS_HEAP_CORRUPTION` and the other fault statuses Windows uses for
-an unhandled native exception. These failures happen below Python, so a
-Python traceback may not exist; include the captured crash details and system/GPU
-information when reporting them. The name identifies the failure category, not
-its cause: it does not by itself prove a driver, model, or memory problem.
+Crash details and bug reports keep the raw exit code and name recognized native
+faults such as SIGSEGV and SIGILL. These failures happen below Python, so a
+Python traceback may not exist; include the captured crash details and
+system/GPU information when reporting them. The name identifies the failure
+category, not its cause: it does not by itself prove a driver, model, or memory
+problem.
 
-Python's fault dump names the Python line that was running, not the library that
-crashed. On Windows, VoiceStudio therefore reads the Windows Error Reporting
-event for the crashed backend (Event Viewer → Windows Logs → Application,
-"Application Error", event 1000) and adds the faulting module, its version and
-the offset to the report's install-failure facts. This happens only after a
-crash, reads only the local event log, and leaves the machine only if you submit
-the report. When the module is a graphics driver or GPU library (for example
-`nvcuda64.dll`, `cublasLt64_12.dll`, `igc64.dll`, `amdhip64_6.dll`), the failure
-screen says so and offers **Restart on CPU**. Settings → Performance & Device needs
-a running engine, so this button stores the same CPU choice (`compute_device` in
-the data folder's `prefs.json`) and starts the engine again. Switch back to Auto in
-Settings → Performance & Device after updating the driver. An explicit CPU choice
-also keeps a DirectML-capable PC on the CPU, and the engine then does not probe any
-GPU runtime (CUDA, DirectML, XPU, MPS) at startup, so the faulting driver is not
-loaded again; Settings offers Auto and CPU until you choose Auto. A device override
-saved in Settings' environment variables (`env.OMNIVOICE_DEVICE` in `prefs.json`)
-is removed by this button, because it would win over the CPU choice. The button is not shown when
-`OMNIVOICE_DEVICE` is set, because that variable overrides the setting, or when
-`OMNIVOICE_BACKEND_CMD` starts a custom backend that may not read it. If the
-setting cannot be saved (an unwritable data folder or a full disk), the screen
-says so and Retry stays available.
-CPU libraries such as Intel MKL (`mkl_*.dll`) or OpenMP (`libiomp5md.dll`) do not
-count as driver faults.
+When a native fault points at the GPU, the failure screen offers **Restart on
+CPU**. Settings → Performance & Device needs a running engine, so this button
+stores the same CPU choice (`compute_device` in the data folder's `prefs.json`)
+and starts the engine again. Switch back to Auto in Settings → Performance &
+Device after updating the driver. With an explicit CPU choice the engine does
+not probe any GPU runtime (CUDA, XPU) at startup, so the faulting driver is not
+loaded again; Settings offers Auto and CPU until you choose Auto. A device
+override saved in Settings' environment variables (`env.OMNIVOICE_DEVICE` in
+`prefs.json`) is removed by this button, because it would win over the CPU
+choice. The button is not shown when `OMNIVOICE_DEVICE` is set, because that
+variable overrides the setting, or when `OMNIVOICE_BACKEND_CMD` starts a custom
+backend that may not read it. If the setting cannot be saved (an unwritable data
+folder or a full disk), the screen says so and Retry stays available.
 
-On macOS, stopping a timed-out engine or installer operation can race with its
-supervisor exiting. VoiceStudio briefly rechecks that exact owned supervisor before
-treating a process-group permission error as already-completed cleanup;
-permission failures for a live operation still surface as errors.
-
-### Backend would not start (Windows: `spawn UNKNOWN`, "did not answer", "environment incomplete")
+### Backend would not start ("did not answer", "environment incomplete")
 
 Three different startup failures share the same screen. The app now names the
 program it tried to launch, quotes what the backend last printed (or says it
 printed nothing, or that nothing was spawned), and adds a localized hint under
 the message:
 
-If Windows refuses to launch the selected Python interpreter during the initial
+If the OS refuses to launch the selected Python interpreter during the initial
 dependency check, the failure names that interpreter and uses the same launch
 guidance below, without automatically reinstalling it. With no custom runtime
 selected, VoiceStudio can still reuse another compatible runtime; a blocked,
@@ -1837,7 +1611,7 @@ When the app recognises the cause it also names it in one line and puts the
 matching action first: **Choose another folder** for a missing environment, a
 write-permission error or a cloud-synced folder (installed app only; a source
 checkout gets **Retry**, which re-checks its `.venv` after `bun run setup:api`), **Copy diagnostics** for a
-native crash such as exit code `3221225477`, and **Retry** otherwise.
+native crash, and **Retry** otherwise.
 
 The failure screen shows a single status pill (Starting, Recovering or Failed)
 with the elapsed time; repeated identical failures count up on the pill instead
@@ -1845,39 +1619,6 @@ of redrawing the screen, and the raw message and log tail sit under **Details**.
 While a running engine is only busy, a slim bar at the bottom says it is
 reconnecting automatically; the workspace stays usable.
 
-- **`Could not start <program>: spawn UNKNOWN`** — Windows (or your security
-  software) refused to run the Python runtime; `UNKNOWN` is how the OS reports a
-  blocked executable. Add VoiceStudio's runtime folder to your antivirus
-  exclusions (Windows Security → Virus & threat protection → Manage settings →
-  Exclusions) and make sure it is not inside OneDrive, then retry.
-- **`Could not start <program>: spawn ETIMEDOUT`** — the operating system gave
-  up starting the program; on macOS this happens when its security check of the
-  executable stalls. VoiceStudio retries twice on its own (after 2 s and 5 s).
-  If it still fails, restart the computer and open VoiceStudio again.
-- **`… spawn UNKNOWN. Windows Smart App Control blocked it.`** — Smart App
-  Control (Windows 11) blocks programs without a known reputation, including the
-  runtime's `python.exe`; Event Viewer → Applications and Services Logs →
-  Microsoft → Windows → CodeIntegrity → Operational shows event 3077 for it.
-  Unlike antivirus it has **no per-app exceptions**, so an exclusion cannot help.
-  Either turn it off (Windows Security → App & browser control → Smart App
-  Control settings) or connect
-  VoiceStudio to an engine running on another computer. The app says this only
-  when it reads Smart App Control as on or in evaluation
-  (`VerifiedAndReputablePolicyState` 1 or 2 under
-  `HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy`); otherwise it shows the
-  antivirus advice above (#3224).
-- **`Backend exited (exit code 1): Windows refused to load one of the engine's
-  files.`** — the engine started, but Windows blocked one of its DLLs, e.g.
-  `ImportError: DLL load failed while importing _sqlite3: An Application Control
-  policy has blocked this file`. When Windows reports it in English, the message
-  names who blocked it: **Smart App Control** (same options as above), **your
-  antivirus** (add the runtime folder to its exclusions), or **a Windows
-  application control policy** your organization set (ask your administrator to
-  allow the runtime folder). On other Windows display languages only Smart App
-  Control is recognized (from its registry setting); otherwise check those three
-  in that order. The
-  files themselves are intact, so VoiceStudio does not download the runtime
-  again, which would be blocked the same way (#3209).
 - **`Backend did not answer on port 3900 within N s`** — the wait for the
   backend ran out. The budget (`OMNIVOICE_STARTUP_BUDGET_S`) now starts when the
   backend process is spawned, not when the launch began, defaults to 300 s (600 s
@@ -1891,21 +1632,19 @@ reconnecting automatically; the workspace stays usable.
 - **Installed app, Python environment deleted** (antivirus, disk cleanup, interrupted update): VoiceStudio rebuilds it by itself on the next launch with the normal setup progress screen, once per launch, and logs why the old environment could not be used. If you press Cancel on that screen, it stops and offers **Resume** instead of starting again by itself. If that repair fails the setup screen says so; check the engine log and press Retry. Your voices and projects are never touched.
 - **`The Python environment in <folder> is missing`** or **`… is incomplete:
   <reason>`** (running from a source checkout, e.g. `bun run dev`; an installed app never shows this message and repairs its own runtime from the setup screen) — run `bun run setup:api` in the
-  repository, let it finish, then press **Retry** (the message names the folder to open the terminal in; it is never taken from the terminal's working directory, so running from `C:\Windows\System32` does not matter). A folder without `pyproject.toml` is not a source checkout: install from the release installer instead. *Missing* means no `.venv` exists yet.
+  repository, let it finish, then press **Retry** (the message names the folder to open the terminal in; it is never taken from the terminal's working directory). A folder without `pyproject.toml` is not a source checkout: install the AppImage or deb instead. *Missing* means no `.venv` exists yet.
   *Incomplete* quotes the import that failed, e.g. `ModuleNotFoundError: No
-  module named 'sentencepiece'` (setup did not finish: rerun it) or `ImportError:
-  DLL load failed` (Windows: rerun setup, which installs the Visual C++
-  runtime). If the folder is inside OneDrive, Dropbox, iCloud Drive or Google
-  Drive, move the checkout to a plain local folder first: online-only
-  placeholders and file locking break the Python environment. The same applies to `error loading dynamically imported module: http://localhost:3902/@fs/…/node_modules/.vite/deps/…` from a dev server running inside OneDrive (installed builds never load from a dev server).
-- **`EPERM: operation not permitted, rename …\.previous-backend`** or **`… rename …\.incoming-backend -> …\backend`** — a scanner, OneDrive or a VoiceStudio backend still running held the runtime folder while VoiceStudio refreshed it. The app retries each rename, copy and cleanup step for about 10 s, then updates the files in place. If a file stays locked through all of that, setup says **Another program is using VoiceStudio's files**: pause OneDrive (or other sync apps), exclude the runtime folder from antivirus, quit any VoiceStudio left in Task Manager, then press Retry.
+  module named 'sentencepiece'` (setup did not finish: rerun it) (setup did not finish: rerun it). If the folder is inside a Dropbox, Google
+  Drive or Nextcloud folder, move the checkout to a plain local folder first: online-only
+  placeholders and file locking break the Python environment. The same applies to `error loading dynamically imported module: http://localhost:3902/@fs/…/node_modules/.vite/deps/…` from a dev server running inside a synced folder (installed builds never load from a dev server).
+- **`EPERM: operation not permitted, rename …/.previous-backend`** or **`… rename …/.incoming-backend -> …/backend`** — a scanner, a sync app or a VoiceStudio backend still running held the runtime folder while VoiceStudio refreshed it. The app retries each rename, copy and cleanup step for about 10 s, then updates the files in place. If a file stays locked through all of that, setup says **Another program is using VoiceStudio's files**: pause sync apps, exclude the runtime folder from antivirus, quit any VoiceStudio process still running, then press Retry.
 
-A native crash (`3221225477`, `-1073741819`) right after pressing Generate
+A native crash right after pressing Generate
 shortly after launch was caused by the startup preload and the first generation
 loading the TTS model at the same time. Cold loads are now serialized across both
 paths; if a load ever wedges past its deadline, retries fail immediately with a
 "restart the backend" message instead of queueing behind it. If a native crash
-persists, attach the full faulthandler dump (the `Windows fatal exception` block
+persists, attach the full faulthandler dump (the `Fatal Python error` block
 including every `Thread` section) from Settings → Logs → Backend. Bug reports
 already carry a condensed copy: the crash message names the faulting frame, and
 the report keeps the faulting thread's VoiceStudio frames (which model or job
@@ -1941,7 +1680,7 @@ checkpoint needs to load the fallback tokenizer.
 
 ### Setup stops at `VOICESTUDIO_CUDNN8_PROBE` on a CPU-only computer
 
-If an older installer exits with code `3221225477` at this probe, install the
+If an older installer crashes natively at this probe, install the
 updated desktop build and retry **Install local runtime**. CPU and ROCm setup
 now skip the native CUDA compatibility probe; runtime imports are still verified
 before setup finishes. If verification also fails, include the new setup log in
@@ -1954,39 +1693,15 @@ each runtime module, and a crash names the module in the error (`the import
 check stopped while importing "<module>"`). Include that line from the setup log
 in your report: the last `VOICESTUDIO_IMPORT=` line is the module that crashed.
 
-If that module is `sentencepiece` (or another C++ library) and the system's
-Visual C++ runtime is older than 14.40, setup now says so: **This Windows
-system's Microsoft Visual C++ Redistributable (x64) is too old**, with the
-`MSVCP140.dll` path and version it found. Newer wheels such as sentencepiece
-0.2.2 are built with Visual Studio 2022 17.10 or later and crash with
-`3221225477` against an older `MSVCP140.dll`. Install the latest
-[Microsoft Visual C++ Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe)
-and press Retry; reinstalling the Python packages cannot update a system library.
-
-### "Backend exited unexpectedly (exit code 3221225477)" while loading a model
-
-A cut-off model download makes Windows kill the backend with an access violation
-(`0xC0000005`) when the weights are read. VoiceStudio now checks each
-`.safetensors` file's header against its size before loading and re-downloads a
-truncated file automatically. If you point `OMNIVOICE_CHECKPOINT` at your own
-folder, it names the incomplete file instead; delete it and download it again.
-
 ### "Backend is running but busy / not responding on port 3900"
 
 If the log shows `Event loop has not run for N s`, the stack dump right below it
 names the call that blocked the backend; include it in your report. Set
 `OMNIVOICE_LOOP_STALL_S` to change the 4 s threshold (`0` turns it off).
 
-### Backend exits with code 3 and "[Errno 13] error while attempting to bind"
-
-Windows or another program refused access to the port, often a reserved range
-(Hyper-V, WSL, Docker). Check with
-`netsh interface ipv4 show excludedportrange protocol=tcp`, then set
-`OMNIVOICE_PORT` to a different free port.
-
 ## Settings → Updates says "This build cannot update itself"
 
-On Linux, AUR and other repackaged installs update through the system package manager. The in-app updater supports AppImage and official `.deb` installs owned by dpkg with the Debian package tools available.
+Repackaged Linux installs update through the system package manager. The in-app updater supports AppImage and official `.deb` installs owned by dpkg with the Debian package tools available.
 
 Self-update needs the `app-update.yml` file that release installers ship in the app's resources folder. A custom, repackaged or locally built app without it used to fail with `ENOENT … app-update.yml` when you pressed Download; it now says so and offers no download. Install a release build from the [Releases page](https://github.com/debpalash/VoiceStudio/releases/latest) (or a beta from the same page) to get updates.
 

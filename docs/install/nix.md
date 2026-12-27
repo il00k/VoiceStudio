@@ -35,7 +35,7 @@ On Linux the shell provides:
 - nixpkgs' patched Electron 44 for `bun run dev` (`ELECTRON_OVERRIDE_DIST_PATH`), since the binary the npm package downloads cannot start on NixOS.
 - `UV_PYTHON_PREFERENCE=only-system`, so the repository's `.venv` uses the shell's Python 3.11, and the GCC runtime plus NixOS's driver libraries (`/run/opengl-driver/lib`, for CUDA) on `LD_LIBRARY_PATH` for the PyTorch wheels.
 
-If a wheel still fails to load a library on NixOS, use the FHS environment above. On Apple Silicon, `nix develop` gives a plain toolchain shell (`bun`, Node 22, `uv`, Rust, `ffmpeg`) and setup works as described in the [macOS guide](macos.md).
+If a wheel still fails to load a library on NixOS, use the FHS environment above.
 
 A backend-only shell is available as `nix develop .#backend` (`bun run setup:api && bun run dev:api`).
 

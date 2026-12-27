@@ -2,7 +2,6 @@ import { spawn, spawnSync } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { runtimeLaunchRefusal } from './runtime-launch-refusal';
 
-export const WINDOWS_ROCM_IMPORT_TIMEOUT_MS = 180_000;
 export interface RuntimeProbeOptions {
   timeoutMs: number;
   signal?: AbortSignal;

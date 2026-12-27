@@ -6,10 +6,12 @@
 # - No --extra-index-url lines. Upstream adds PyTorch's cu121 index and a
 #   third-party Azure DevOps feed for onnxruntime-gpu. The installer chooses
 #   the PyTorch build itself and uses no third-party index.
-# - torch and torchaudio are not listed here. The installer pins the 2.7.0
-#   pair per host: +cu128 on NVIDIA GPUs, matching ROCm on Linux AMD,
-#   +cpu on other Windows/Linux machines, the regular build on macOS. Upstream's 2.3.1 exists only for
-#   CUDA 12.1 and cannot run on RTX 50-series GPUs.
+# - torch and torchaudio are not listed here. The installer pins the 2.10.0
+#   pair per host: +cu128 on NVIDIA GPUs, matching ROCm on AMD, +cpu
+#   elsewhere. Upstream's 2.3.1 exists only for CUDA 12.1, cannot run on
+#   RTX 50-series GPUs, and has published advisories. torchaudio 2.9 and later
+#   read audio only through torchcodec, so the sidecar reads prompt clips
+#   with soundfile instead.
 # - Raised past published security advisories, where upstream pins an
 #   affected release: diffusers, hydra-core, lightning, modelscope, onnx,
 #   protobuf and transformers (tests pin the advisory floors). transformers
@@ -55,3 +57,14 @@ x-transformers==2.11.24
 gdown==6.4.0
 wget==3.2
 pyarrow==25.0.1
+
+# Pinned although nothing above names them: each is the first settled release
+# past its published advisories, so a stale mirror or cache cannot supply an
+# affected one.
+aiohttp==3.14.5
+certifi==2026.11.20
+httpcore2==2.18.1
+httpx2==2.18.1
+pillow==13.0.0
+setuptools==84.2.1
+soupsieve==4.1.5; python_full_version >= "3.11.5"

@@ -105,28 +105,18 @@ download that lands in the CLI's own default leaves the app without the
 weights. Point `--cache-dir` at the directory the app actually uses — do not
 move the app's cache to match the CLI.
 
-**Windows, no cache overrides.** VoiceStudio redirects the cache to a short
-path so deep model paths stay under the Windows path limit. PowerShell:
-
-```powershell
-hf download Serveurperso/OmniVoice-GGUF `
-  omnivoice-base-Q4_K_M.gguf omnivoice-tokenizer-Q4_K_M.gguf `
-  --revision 361609388ae572a820d085185bbbe2a2aac4b30e `
-  --cache-dir "$env:LOCALAPPDATA\OmniVoice\hf_cache"
-```
-
 **A cache you configured.** The models directory in Settings (Storage) is
 persisted as `OMNIVOICE_CACHE_DIR` and becomes the app's hub cache root;
 `HF_HUB_CACHE` does the same. Use the same directory:
 
-```powershell
-hf download Serveurperso/OmniVoice-GGUF `
-  omnivoice-base-Q4_K_M.gguf omnivoice-tokenizer-Q4_K_M.gguf `
-  --revision 361609388ae572a820d085185bbbe2a2aac4b30e `
+```bash
+hf download Serveurperso/OmniVoice-GGUF \
+  omnivoice-base-Q4_K_M.gguf omnivoice-tokenizer-Q4_K_M.gguf \
+  --revision 361609388ae572a820d085185bbbe2a2aac4b30e \
   --cache-dir "<your models directory>"
 ```
 
-**macOS and Linux.** Without overrides the app uses the hub's own default
+**No cache overrides.** Without overrides the app uses the hub's own default
 cache (`~/.cache/huggingface/hub`), which is also the CLI's default — pass
 `--cache-dir` anyway if you set `OMNIVOICE_CACHE_DIR`, `HF_HUB_CACHE` or
 `HF_HOME` (with only `HF_HOME` set, the hub's cache root is
@@ -142,16 +132,11 @@ location instead.
 ## Setup
 
 The desktop installers ship this native binary under `resources/bin/`
-([#2780](https://github.com/debpalash/VoiceStudio/issues/2780)): Windows x64,
-Windows on ARM (the x64 binary, run under emulation like the rest of the local
-backend), macOS Apple Silicon and the Linux AppImage/deb. The Windows binary
-carries its own Visual C++ runtime, so no redistributable install is needed.
-The app passes that folder to the backend as `OMNIVOICE_GGUF_BIN_DIR`, so the
+([#2780](https://github.com/debpalash/VoiceStudio/issues/2780)) in the Linux
+AppImage and deb. The app passes that folder to the backend as `OMNIVOICE_GGUF_BIN_DIR`, so the
 engine finds it wherever the app environment lives
 ([#4051](https://github.com/debpalash/VoiceStudio/issues/4051)).
-The Intel Mac download has no binary because Intel Macs cannot run the local
-backend at all ([macOS install](../install/macos.md)). Store builds (Microsoft
-Store, Mac App Store, Snap Store) and the Docker image do not include it yet;
+The Docker image does not include it yet;
 use the default in-process OmniVoice engine there, which is the same model.
 
 Select the engine via **Model Catalogue** (TTS tab → **Use**) or
@@ -170,9 +155,8 @@ quant than the one selected, run one generation first. A single time limit
 including any wait for a previous test to finish, and stops the one-shot
 runtime when it runs out.
 
-**GPU offer.** Auto checks the installed runtime's capabilities. The Windows
-and Linux x64 bundles include Vulkan. On Apple silicon the shipped runtime
-uses Metal automatically, so there is no Vulkan prompt.
+**GPU offer.** Auto checks the installed runtime's capabilities. The Linux x64
+bundle includes Vulkan.
 When Processing device is Auto, PyTorch has no usable GPU
 (including a failed ROCm self-test unless GPU use is forced), and the bundled
 runtime with its Vulkan module finds a GPU, VoiceStudio asks once: *Use your
@@ -215,15 +199,6 @@ generation through the open-source Honeykrisp driver. Without those deps the
 build falls back to CPU. Expect roughly 2–4x slower generation than macOS
 Metal while upstream Mesa and llama.cpp Vulkan optimizations mature; still
 well ahead of CPU-only.
-
-## Intel Mac Radeon experiments
-
-Intel Mac installers use a remote backend and include no GGUF runtime. The
-local Intel source-build recipe remains CPU-only. For the discrete-Metal
-failures reproduced in a native source build, the experimental workaround,
-and the remaining application integration work, see
-[Intel Mac Radeon findings](intel-mac-radeon.md). This does not enable Metal
-inside Docker Desktop or change supported hardware defaults.
 
 ## Vulkan acceleration
 
@@ -377,8 +352,6 @@ Before reporting ready, the engine:
 - verifies the binary, and every ggml shared library listed next to it,
   against the SHA-256 manifest (`bin/checksums.sha256`), and runs the binary
   with `bin/` as its working directory so no other library can be loaded;
-- detects macOS Gatekeeper quarantine and prints the exact
-  `xattr -cr '/Applications/VoiceStudio.app'` fix;
 - restores a missing execute bit (a git clone or zip extract on POSIX can
   drop `+x`, which used to surface as a permission error mislabeled as
   out-of-memory — [#437](https://github.com/debpalash/VoiceStudio/issues/437)).
@@ -459,8 +432,8 @@ log says why once.
 
 ## Troubleshooting
 
-- "GGUF binary missing": this build doesn't include the runtime (an Intel
-  Mac, a store build, Docker or a source checkout; see Setup) — use the default
+- "GGUF binary missing": this build doesn't include the runtime (Docker
+  or a source checkout; see Setup) — use the default
   engine, reinstall from the GitHub Release download, or build the binary from a
   source checkout.
   The log line `Engine health check failed; engine=omnivoice-gguf` withholds the

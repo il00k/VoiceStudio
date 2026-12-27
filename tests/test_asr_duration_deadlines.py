@@ -679,7 +679,7 @@ def test_remote_asr_format_fallback_does_not_renew_the_deadline(tmp_path, monkey
 
 
 @pytest.mark.usefixtures("neutral_asr_host")
-@pytest.mark.parametrize("kind", ["cpp", "isolated", "rocm-proxy"])
+@pytest.mark.parametrize("kind", ["cpp", "isolated"])
 def test_child_engine_spends_the_remaining_guard_budget(tmp_path, monkeypatch, kind):
     from services.inference_cancellation import InferenceCancellation
     from services import asr_timing
@@ -704,11 +704,7 @@ def test_child_engine_spends_the_remaining_guard_budget(tmp_path, monkeypatch, k
         engine = cpp.WhisperCppBackend()
     else:
         from services.subprocess_asr import IsolatedFasterWhisperBackend
-        if kind == "rocm-proxy":
-            from core.windows_rocm.asr_proxy import RocmASRProxy
-            engine = RocmASRProxy("local-model", "cpu")
-        else:
-            engine = IsolatedFasterWhisperBackend()
+        engine = IsolatedFasterWhisperBackend()
         monkeypatch.setattr("services.model_manager.running_on_gpu_pool", lambda: True)
         monkeypatch.setattr(engine, "_spawn", lambda: clock.__setitem__(0, 103.0))
         monkeypatch.setattr(engine, "_send", lambda message: None)

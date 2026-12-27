@@ -12,9 +12,11 @@ and declining or skipping it keeps them off. Set
 `-e OMNIVOICE_ANALYTICS_DISABLED=1` to switch analytics off entirely. Model
 weights download from Hugging Face when you install a model.
 
-**Official images:** [`ghcr.io/debpalash/voicestudio`](https://github.com/debpalash/VoiceStudio/pkgs/container/voicestudio)
-and [`palashdeb/omnivoice-studio` on Docker Hub](https://hub.docker.com/r/palashdeb/omnivoice-studio) — same images, same tags.
-The former `ghcr.io/debpalash/omnivoice-studio` path remains a compatible alias.
+**No published images.** This branch publishes no images to any registry.
+Build one from this checkout with `deploy/Dockerfile`, as the sections below
+show, or let the Compose profiles build it for you. The Dockerfile builds the
+CUDA flavor by default; `BASE_IMAGE` and `GPU_FLAVOR` select the CPU or ROCm
+flavor.
 
 **Upgrading an existing container?** Follow the
 [backup and path-preserving migration procedure](docker-data-recovery.md)
@@ -23,26 +25,20 @@ installation; older commands may have kept application data inside the container
 
 ## Architecture
 
-The standard CUDA/CPU images and all ROCm variants are `linux/amd64`. The only
-native `linux/arm64` image is the NVIDIA CUDA build, identified by
-`-cuda-arm64` tags. On an ARM64 machine, pulling an unsuffixed tag may fail
-with `no matching manifest for linux/arm64/v8`.
+The CPU, CUDA and ROCm images are `linux/amd64`. The Dockerfile also has a
+`cuda-arm64-base` stage for ARM64 hosts with an NVIDIA GPU; see
+[Build and run (ARM64 NVIDIA GPU)](#build-and-run-arm64-nvidia-gpu).
 
-- **Apple Silicon:** use the [native macOS app](macos.md). Linux containers
-  cannot use an Apple GPU through MPS or MLX.
-- **AMD64 emulation on ARM64:** if Docker supports emulation, put
-  `--platform linux/amd64` before the image name in both `docker pull` and
-  `docker run` from the CPU instructions below. This is emulated CPU execution,
-  not native ARM64 support or a GPU workaround, and it can be much slower. Use
-  an AMD64 server when emulation is unavailable.
-- **ARM64 with an NVIDIA GPU:** run `:stable-cuda-arm64` as described in
-  [Pull and run (ARM64 NVIDIA GPU)](#pull-and-run-arm64-nvidia-gpu). Jetson
-  devices using L4T/JetPack are outside this image's support because they need
+- **AMD64 emulation on ARM64:** if Docker supports emulation, add
+  `--platform linux/amd64` to `docker build` and `docker run` in the CPU
+  instructions below. This is emulated CPU execution, not native ARM64 support
+  or a GPU workaround, and it can be much slower.
+- **Jetson** devices using L4T/JetPack are not supported, because they need
   JetPack-specific PyTorch packages.
 
 ## Intel Arc XPU images (experimental)
 
-The published CPU, CUDA and ROCm images do not pass `/dev/dri` or run torch
+The CPU, CUDA and ROCm images do not pass `/dev/dri` or run torch
 XPU, and the repository ships no XPU image recipe, so Intel Arc XPU is not
 available in Docker. Run VoiceStudio natively on an Intel Arc host instead.
 For a single integrated Intel Arc GPU (Lunar Lake 130V/140V) the backend
@@ -51,34 +47,22 @@ transcription instead of relocating it, and clone-reference
 auto-transcription offloads and restores around the ASR load. Discrete Arc,
 CUDA, NPU and multi-XPU hosts keep the dedicated path unchanged.
 
-## Image tags
+## Image flavors
 
-> **Image ↔ version mapping**
->
-> | Tag | What you get |
-> |-----|--------------|
-> | `:latest` | **Rolling preview** — the latest commit on `main`, at or ahead of the last release. Only `main` builds move it; publishing a release never does. Pin `:stable` for production. |
-> | `:main` | Alias of the same rolling `main` build as `:latest` |
-> | `:stable` | Most recent stable release — moves when a GitHub Release is published |
-> | `:0.5.6` | Exact release version, published with its GitHub Release |
-> | `:0.5` | Latest released patch within the 0.5 minor |
-> | `:sha-xxxxxxx` | Exact commit — produced by every image build (main, releases, manual runs) |
-> | `:rocm` | **AMD GPU (ROCm) build** of the rolling preview — the ROCm analogue of `:latest` |
-> | `:stable-rocm`, `:0.5.6-rocm`, `:0.5-rocm`, `:sha-xxxxxxx-rocm` | ROCm builds of the corresponding CUDA tags above |
-> | `:cuda-arm64` | **ARM64 NVIDIA GPU build** (`linux/arm64`) of the rolling preview |
-> | `:stable-cuda-arm64`, `:0.5.6-cuda-arm64`, `:0.5-cuda-arm64`, `:sha-xxxxxxx-cuda-arm64` | ARM64 NVIDIA builds of the corresponding CUDA tags above |
-> | `:beta`, `:0.5.9-beta.1` | Newest beta prerelease and its exact version. A beta never moves `:stable` or `:0.5`; `-rocm` and `-cuda-arm64` forms exist too (`:beta-rocm`, `:beta-cuda-arm64`) |
->
-> Release tags (`:X.Y.Z`, `:X.Y`, `:stable` and their `-rocm` and `-cuda-arm64`
-> forms) are published only when the GitHub Release is published. Previews come
-> only from `main` (`:latest`, `:main`, `:rocm`, `:cuda-arm64`); to follow
-> previews, use `:latest`. The `-cuda-arm64` tags start with the first release
-> after they were added; older versions have no arm64 image.
->
+| Flavor | Build arguments | Tag used below |
+|-----|-----|-----|
+| CUDA (default) | none | `voicestudio:local-cuda` |
+| CPU | `--build-arg BASE_IMAGE=cpu-base --build-arg GPU_FLAVOR=cpu` | `voicestudio:local-cpu` |
+| ROCm | `--build-arg BASE_IMAGE=rocm/pytorch:rocm7.2.4_ubuntu24.04_py3.12_pytorch_release_2.10.0 --build-arg GPU_FLAVOR=rocm` | `voicestudio:local-rocm` |
+| ARM64 NVIDIA | `--build-arg BASE_IMAGE=cuda-arm64-base` | `voicestudio:cuda-arm64` |
+
+The tags match the ones `deploy/docker-compose.yml` gives its builds. Run
+every `docker build` command from the repository root.
+
 > **Note on desktop-only controls:** Electron updates, global shortcuts, native
 > file pickers, and runtime management do **not** apply to Docker. To update a
-> Docker deployment, pull the new image tag and recreate the container
-> (`docker compose pull && docker compose up -d`).
+> Docker deployment, pull the new commits, rebuild the image and recreate the
+> container (`docker compose -f deploy/docker-compose.yml --profile cpu up -d --build`).
 
 Docker's NAT prevents the backend from proving that a browser is on the host,
 so server-mode settings and diagnostics require an administrator API key even
@@ -102,62 +86,62 @@ Keep that shell open until the container starts. The web UI asks for this key
 and exchanges it for a short-lived browser session; it does not persist the
 master key.
 
-## Pull and run (CPU)
+## Build and run (CPU)
 
 ```bash
-docker pull ghcr.io/debpalash/voicestudio:stable
+docker build -f deploy/Dockerfile \
+  --build-arg BASE_IMAGE=cpu-base --build-arg GPU_FLAVOR=cpu \
+  -t voicestudio:local-cpu .
 
 docker run -d --name omnivoice \
   -p 127.0.0.1:3900:3900 \
   -e OMNIVOICE_API_KEY="$OMNIVOICE_API_KEY" \
   -e OMNIVOICE_DATA_DIR=/app/omnivoice_data \
   -v omnivoice-data:/app/omnivoice_data \
-  ghcr.io/debpalash/voicestudio:stable
+  voicestudio:local-cpu
 ```
-
-> **Docker Hub mirror:** the same images are published to
-> `palashdeb/omnivoice-studio` on Docker Hub with identical tags — swap the
-> image for `palashdeb/omnivoice-studio:stable` if you prefer Docker Hub.
-> Tag semantics (`:latest` = rolling main preview, `:stable`/`:X.Y.Z` =
-> releases) are the same on both registries.
 
 Open [http://localhost:3900](http://localhost:3900). The first run downloads
 ~2.4 GB of model weights — follow `docker logs -f omnivoice` to watch.
 
-## Pull and run (NVIDIA GPU)
+## Build and run (NVIDIA GPU)
 
 ```bash
+docker build -f deploy/Dockerfile -t voicestudio:local-cuda .
+
 docker run -d --name omnivoice --gpus all \
   -p 127.0.0.1:3900:3900 \
   -e OMNIVOICE_API_KEY="$OMNIVOICE_API_KEY" \
   -e OMNIVOICE_DATA_DIR=/app/omnivoice_data \
   -v omnivoice-data:/app/omnivoice_data \
-  ghcr.io/debpalash/voicestudio:stable
+  voicestudio:local-cuda
 ```
 
 GPU mode requires the
 [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)
 on the host.
 
-## Pull and run (ARM64 NVIDIA GPU)
+## Build and run (ARM64 NVIDIA GPU)
 
-<a id="pull-and-run-arm64-nvidia-gpu"></a>
+<a id="build-and-run-arm64-nvidia-gpu"></a>
 
-For ARM servers with an NVIDIA GPU (DGX Spark / GB10, GH200, GB200), use the
-native `linux/arm64` image:
+For ARM servers with an NVIDIA GPU (DGX Spark / GB10, GH200, GB200), build the
+native `linux/arm64` image on the arm64 host:
 
 ```bash
+docker build -f deploy/Dockerfile --build-arg BASE_IMAGE=cuda-arm64-base -t voicestudio:cuda-arm64 .
+
 docker run -d --name omnivoice --gpus all \
   -p 127.0.0.1:3900:3900 \
   -e OMNIVOICE_API_KEY="$OMNIVOICE_API_KEY" \
   -e OMNIVOICE_DATA_DIR=/app/omnivoice_data \
   -v omnivoice-data:/app/omnivoice_data \
-  ghcr.io/debpalash/voicestudio:stable-cuda-arm64
+  voicestudio:cuda-arm64
 ```
 
 It needs the NVIDIA Container Toolkit and a driver that supports CUDA 12.9.
-The image is built from Ubuntu 24.04 with PyTorch 2.10.0 for CUDA 12.9 on
-GitHub's native arm64 runners. Differences from the x86-64 CUDA image:
+The image is built from Ubuntu 24.04 with PyTorch 2.10.0 for CUDA 12.9.
+Differences from the x86-64 CUDA image:
 
 - CTranslate2-based ASR engines (faster-whisper, WhisperX) report unavailable:
   NVIDIA ships no aarch64 build of the cuDNN 8 libraries they need. Use
@@ -165,14 +149,8 @@ GitHub's native arm64 runners. Differences from the x86-64 CUDA image:
 - PyTorch engines such as OmniVoice and CosyVoice use the GPU.
 - Jetson (L4T/JetPack) is not supported.
 
-CI builds this image but cannot run it on a GPU; please report problems with
-your host and `docker logs` output.
-
-To build it yourself on an arm64 host:
-
-```bash
-docker build -f deploy/Dockerfile --build-arg BASE_IMAGE=cuda-arm64-base -t voicestudio:cuda-arm64 .
-```
+No CI job builds or runs this image; please report problems with your host
+and `docker logs` output.
 
 All image variants verify installed dependency versions against
 `deploy/uv-overrides.txt` after installation. The check strips surrounding
@@ -183,81 +161,29 @@ They also apply the security floors from `pyproject.toml`
 package the base image ships below its floor, and a package still below it
 fails the build.
 
-## Pull and run (AMD GPU / ROCm)
+## Build and run (AMD GPU / ROCm)
 
-AMD GPUs use the dedicated **`:rocm` image variant** — the default (CUDA)
-image runs CPU-only on AMD hardware. The ROCm userspace ships inside the
-image; the host only needs the `amdgpu` kernel driver. Pass the GPU through
-as plain device nodes (no container toolkit needed):
+<a id="build-and-run-amd-gpu--rocm"></a>
+
+AMD GPUs need the **ROCm image flavor**. The default (CUDA) image runs
+CPU-only on AMD hardware. The ROCm userspace ships inside the image; the host
+only needs the `amdgpu` kernel driver. Pass the GPU through as plain device
+nodes (no container toolkit needed):
 
 ```bash
+docker build -f deploy/Dockerfile \
+  --build-arg BASE_IMAGE=rocm/pytorch:rocm7.2.4_ubuntu24.04_py3.12_pytorch_release_2.10.0 \
+  --build-arg GPU_FLAVOR=rocm \
+  -t voicestudio:local-rocm .
+
 docker run -d --name omnivoice \
   --device /dev/kfd --device /dev/dri \
   -p 127.0.0.1:3900:3900 \
   -e OMNIVOICE_API_KEY="$OMNIVOICE_API_KEY" \
   -e OMNIVOICE_DATA_DIR=/app/omnivoice_data \
   -v omnivoice-data:/app/omnivoice_data \
-  ghcr.io/debpalash/voicestudio:stable-rocm
+  voicestudio:local-rocm
 ```
-
-### AMD GPU on WSL2
-
-WSL exposes AMD compute through `/dev/dxg`, not native Linux's `/dev/kfd` and
-`/dev/dri`. First install ROCm and `librocdxg` in the WSL distribution and
-confirm the host-side `rocminfo` lists the GPU. Then use the WSL-specific
-bridge flags from AMD's `librocdxg` container contract (to run it in a WSL
-distro directly, without a container, see [wsl-amd-rocm.md](wsl-amd-rocm.md)):
-
-```bash
-docker run -d --name omnivoice \
-  --device /dev/dxg \
-  -v /usr/lib/wsl/lib/libdxcore.so:/usr/lib/libdxcore.so \
-  -v /opt/rocm/lib/librocdxg.so:/usr/lib/librocdxg.so \
-  -v /opt/rocm/share/rocdxg/dids.conf:/usr/share/rocdxg/dids.conf \
-  -e HSA_ENABLE_DXG_DETECTION=1 \
-  --cap-add SYS_PTRACE \
-  --security-opt seccomp=unconfined \
-  --ipc=host --shm-size 8G \
-  -p 127.0.0.1:3900:3900 \
-  -e OMNIVOICE_API_KEY="$OMNIVOICE_API_KEY" \
-  -e OMNIVOICE_DATA_DIR=/app/omnivoice_data \
-  -v omnivoice-data:/app/omnivoice_data \
-  ghcr.io/debpalash/voicestudio:stable-rocm
-```
-
-The image currently uses ROCm 7.2.x, so `HSA_ENABLE_DXG_DETECTION=1` is
-required; AMD removed that requirement only in ROCk 7.13. The ptrace and
-unconfined-seccomp flags weaken container isolation, so keep the published port
-on `127.0.0.1` and do not run untrusted workloads in this container. See AMD's
-[`librocdxg` WSL container instructions](https://github.com/ROCm/librocdxg#4-container-launch--wsl-specific-flags)
-for the driver/runtime compatibility matrix.
-
-#### WSL2 architecture compatibility matrix
-
-VoiceStudio classifies the architecture result separately from device-node
-visibility. `/dev/dxg` alone is not proof of acceleration; a supported claim
-also needs the runtime probe, application routing, a completed workload, and
-GPU-utilization evidence.
-
-| Classification | Evidence required | VoiceStudio behavior |
-|---|---|---|
-| **Supported** | The native GFX tag is in the shipped PyTorch architecture list, and the named hardware has a published successful workload with GPU-utilization evidence. | Report the measured provider and device from Settings and diagnostics. |
-| **Best-effort override** | The native tag is absent, a mapped target is present in the PyTorch build, and `HSA_OVERRIDE_GFX_VERSION` is applied. No hardware validation is implied. | Attempt the mapped kernels; capture execution evidence and treat failures as unsupported for that host. |
-| **Unverified** | The bridge or override is configured, but no published end-to-end result exists for the named card and stack. | Do not advertise the card as supported; run the checks below before relying on it. |
-| **Unsupported** | Neither the native tag nor a usable mapped target is present, or the runtime/workload rejects the device. | Use an intentional CPU route or a different supported accelerator. |
-
-| Hardware / architecture | Current classification | Detail |
-|---|---|---|
-| AMD Radeon RX 6700 XT / `gfx1031` through WSL2 ROCDXG | **Unverified** | VoiceStudio can map `gfx1031` to `gfx1030` when that target exists in the PyTorch build, but no RX 6700 XT end-to-end validation has been published. |
-
-For an RX 6700 XT result to move out of **Unverified**, record the Windows AMD
-driver, WSL kernel/distribution, image and ROCDXG/ROCm versions,
-`torch.version.hip`, device name/count and compiled architecture list, effective
-HSA override, `rocminfo`, VoiceStudio self-check and engine-routing output, and
-one successful PyTorch TTS and ASR workload with utilization plus cold/warm
-latency. Record whether either workload fell back to CPU and, when it did, the
-CPU fallback stage and reason reported by VoiceStudio. A CPU-only completion
-does not qualify as successful GPU validation.
 
 The same flags work with **Podman** (`podman run --device /dev/kfd
 --device /dev/dri …`); in a **Quadlet** unit that's two `AddDevice=` lines:
@@ -265,7 +191,7 @@ The same flags work with **Podman** (`podman run --device /dev/kfd
 ```ini
 # ~/.config/containers/systemd/omnivoice.container
 [Container]
-Image=ghcr.io/debpalash/voicestudio:stable-rocm
+Image=localhost/voicestudio:local-rocm
 AddDevice=/dev/kfd
 AddDevice=/dev/dri
 PublishPort=127.0.0.1:3900:3900
@@ -274,8 +200,8 @@ Environment=OMNIVOICE_API_KEY=replace-with-a-long-random-key
 Environment=OMNIVOICE_DATA_DIR=/app/omnivoice_data
 ```
 
-Release pins exist too: `:stable-rocm`, `:0.5.6-rocm`, `:0.5-rocm` mirror
-the CUDA tags exactly.
+Build the image with `podman build` and the same arguments first, so the
+`localhost/voicestudio:local-rocm` image exists.
 
 > **Consumer cards and APUs (RX 6000/7000/9000, Strix Point/Halo):** the backend
 > auto-sets `HSA_OVERRIDE_GFX_VERSION` when — and only when — your card's GFX
@@ -331,10 +257,6 @@ the GPU row says why. Native Linux has three common answers:
 | `this process cannot open it` | A group problem. Run `ls -l /dev/kfd /dev/dri/render*` **on the host**, and pass those GIDs with `--group-add`. The numbers differ between machines — a `--group-add 39` copied from someone else's command grants nothing. |
 | `no GPU was enumerated` | The device nodes are fine and the runtime still found nothing — usually a card newer than the image's ROCm. Check `rocminfo` on the host, and see the `HSA_OVERRIDE_GFX_VERSION` note above. |
 
-On WSL, the self-check instead distinguishes a missing `/dev/dxg` permission,
-the pre-7.13 `HSA_ENABLE_DXG_DETECTION` opt-in, and incomplete ROCDXG runtime
-mounts.
-
 ## Docker Compose (recommended)
 
 ```bash
@@ -351,40 +273,20 @@ docker compose -f deploy/docker-compose.yml --profile gpu up -d
 docker compose -f deploy/docker-compose.yml --profile rocm up -d
 ```
 
-> **ARM64 hosts:** Compose has no per-command `--platform` flag, so the
-> override that works for `docker pull` and `docker run` does not reach it.
-> Set `DOCKER_DEFAULT_PLATFORM=linux/amd64` in the shell you run Compose from,
-> or the image resolves to the ARM64 manifest that does not exist and fails
-> with `no matching manifest for linux/arm64/v8`. Only the CPU profile makes
-> sense under emulation — it is not a GPU workaround.
+Each profile builds its image from this checkout on the first `up`: `cpu`
+builds `voicestudio:local-cpu`, `gpu` builds `voicestudio:local-cuda` and
+`rocm` builds `voicestudio:local-rocm`. Add `--build` to rebuild after you pull
+new commits.
+
+> **ARM64 hosts:** only the CPU profile makes sense under emulation. Set
+> `DOCKER_DEFAULT_PLATFORM=linux/amd64` in the shell you run Compose from, so
+> the build and the container use the AMD64 platform:
 >
 > ```bash
 > export DOCKER_DEFAULT_PLATFORM=linux/amd64
-> docker compose -f deploy/docker-compose.yml --profile cpu pull
-> docker compose -f deploy/docker-compose.yml --profile cpu up -d
+> docker compose -f deploy/docker-compose.yml --profile cpu up -d --build
 > ```
 >
-> In PowerShell, set both the administrator key and target platform for the
-> current session before issuing the same Compose commands. This uses .NET and
-> does not require Python on the host:
->
-> ```powershell
-> $randomBytes = [byte[]]::new(32)
-> $generator = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-> try {
->   $generator.GetBytes($randomBytes)
-> } finally {
->   $generator.Dispose()
-> }
-> # URL-safe encoding matters when the key is supplied through ?api_key=,
-> # where an unescaped plus sign would otherwise decode as a space.
-> $env:OMNIVOICE_API_KEY = [Convert]::ToBase64String($randomBytes).Replace('+', '-').Replace('/', '_').TrimEnd('=')
-> $env:DOCKER_DEFAULT_PLATFORM = 'linux/amd64'
-> docker compose -f deploy/docker-compose.yml --profile cpu pull
-> docker compose -f deploy/docker-compose.yml --profile cpu up -d
-> ```
->
-> Either way the setting lives only in that shell and the processes it starts.
 > The [architecture limits](#architecture) still apply: this is emulated CPU
 > inference, not native ARM64 support.
 
@@ -404,9 +306,7 @@ Tailscale executable nor its daemon socket for this setup.
    access to the intended users/devices in your tailnet policy. Use a current
    Docker Engine: [releases before 28.0.0 have a localhost-publishing caveat](https://docs.docker.com/engine/network/port-publishing/).
 2. From the **host**, open `http://127.0.0.1:3900` and check that VoiceStudio loads.
-   On Docker Desktop for macOS or Windows, run the commands below in the host's
-   terminal, not in the Linux container or Docker Desktop VM. Use the Tailscale
-   CLI supplied by that host installation.
+   Run the commands below in the host's terminal, not in the container.
 3. Inspect existing Serve listeners before choosing a port. The example uses
    HTTPS port `8443`; if another app uses it, choose an unused port instead.
    Enable MagicDNS and HTTPS certificates when Tailscale requests consent.
@@ -464,11 +364,8 @@ An authorized client of that socket controls the **host's Tailscale daemon**,
 including shared Serve/Funnel configuration and other node settings, rather than
 just VoiceStudio's listener. A read-only bind mount does not turn the socket API
 into a read-only API. Such access requires trusting all code in the container
-with the daemon's granted privileges. Unix socket paths such as
-`/var/run/tailscale/tailscaled.sock` are Linux installation details, not portable
-Docker Desktop paths. A host binary also has to match the container's OS,
-architecture and dynamic loader/libc; a macOS or Windows executable cannot be
-used as a Linux container's CLI. This guide deliberately grants no host-daemon
+with the daemon's granted privileges. A host binary also has to match the container's architecture and dynamic
+loader/libc. This guide deliberately grants no host-daemon
 access. Tailscale's [LocalAPI permission model](https://github.com/tailscale/tailscale/blob/main/ipn/localapi/localapi.go)
 describes the read/write authority involved.
 
@@ -493,16 +390,16 @@ page load *and* the API/media requests it makes afterwards.
 
 If you front the app with a **reverse proxy** and the API and UI land on
 different origins, pin the API base explicitly. Use **`OMNIVOICE_PUBLIC_API_BASE`**
-— a *runtime* env var the backend injects into the page, so it works with the
-prebuilt image via `docker run -e` (the older `VITE_OMNIVOICE_API` is inlined at
-*build* time and cannot be set on a prebuilt image):
+— a *runtime* env var the backend injects into the page, so it works with an
+already built image via `docker run -e` (the older `VITE_OMNIVOICE_API` is
+inlined at *build* time and needs a rebuild to change):
 
 ```bash
 docker run -e OMNIVOICE_API_KEY="$OMNIVOICE_API_KEY" \
   -e OMNIVOICE_PUBLIC_API_BASE=https://api.your-host.example \
   -e OMNIVOICE_ALLOWED_ORIGINS=https://ui.your-host.example \
   -p 0.0.0.0:3900:3900 \
-  ghcr.io/debpalash/voicestudio:stable
+  voicestudio:local-cpu
 ```
 
 List the UI's origin in `OMNIVOICE_ALLOWED_ORIGINS` so the API accepts its
@@ -541,7 +438,7 @@ docker run -d -p 127.0.0.1:3900:3900 \
   -e OMNIVOICE_TRUST_HOST_LOOPBACK=1 \
   -e OMNIVOICE_DATA_DIR=/app/omnivoice_data \
   -v voicestudio_data:/app/omnivoice_data \
-  ghcr.io/debpalash/voicestudio:stable
+  voicestudio:local-cpu
 ```
 
 With `OMNIVOICE_TRUST_HOST_LOOPBACK=1`, requests whose socket address is
@@ -558,10 +455,10 @@ Everything else is unchanged:
 
 > **Risk:** anything that can reach the gateway address skips the PIN, which
 > means every local user and process on the host, and anything a host-side
-> proxy forwards. Keep the main port published on `127.0.0.1` only. Docker
-> Desktop (macOS, Windows) does not keep the real client address for
-> published ports, so on `0.0.0.0:3900:3900` it would present LAN clients
-> from the same gateway address, and they would skip the PIN too. Do not set
+> proxy forwards. Keep the main port published on `127.0.0.1` only. A Docker
+> setup that does not keep the real client address for published ports presents LAN clients on
+> `0.0.0.0:3900:3900` from the same gateway address, and they skip the PIN too.
+> Do not set
 > this behind a reverse proxy on the host unless that proxy is listed in
 > `FORWARDED_ALLOW_IPS`.
 
@@ -583,9 +480,9 @@ as root, so files it adds there are root-owned on the host.
 ## Troubleshooting
 
 - **"Enter access PIN" on the Docker host:** see [Recovering from a lost share PIN](#recovering-from-a-lost-share-pin) below.
-- **Container reports an older or newer version than expected:** `:latest`
-  follows `main`, not releases. For a released version, pull `:stable` or the
-  exact `:X.Y.Z` tag and recreate the container. The running version is shown
+- **Container reports an older or newer version than expected:** the image
+  carries the version of the commit it was built from. Check out the commit
+  you want, rebuild the image and recreate the container. The running version is shown
   in **Settings → About → Version** (read live from the backend).
 - **Checking which version is running:** `docker exec <container> python3 -c "import importlib.metadata; print(importlib.metadata.version('omnivoice'))"`, or hit the `/health` endpoint — it returns `{"status": "ok", "device": ..., "engine": ..., "version": "0.3.x"}`, where `device` is what the active TTS engine generates on (`vulkan (...)`, `cuda (...)`, `rocm (...)`, `xpu (...)`, `mps` or `cpu`). GPU names are included only when the runtime identifies them or the host has a single accelerator family; otherwise the label is the bare family. An unverified native device is `unknown`; a conservative CPU timeout budget does not establish CPU execution. Explicit native CPU selection still reports `cpu`. Use the container name listed by `docker compose ps` (or `omnivoice` for the `docker run` examples).
 - **Watching startup:** the port answers within about a second of container
@@ -620,14 +517,14 @@ as root, so files it adds there are root-owned on the host.
 - **Media-preview 404 in LAN mode:** see the [LAN access](#lan-access) section
   above — the `window.location.host` fix shipped in v0.3.
 - **GPU not detected (NVIDIA):** verify `docker run --rm --gpus all nvidia/cuda:12.8.0-base-ubuntu22.04 nvidia-smi` succeeds first.
-- **GPU not detected (AMD):** make sure you pulled the `:rocm` tag (the default
+- **GPU not detected (AMD):** make sure you built the ROCm flavor (the default
   image is CUDA-only) and passed `--device /dev/kfd --device /dev/dri`. Check
   the container sees the card with
   `docker exec omnivoice rocminfo | grep -i gfx`. On consumer cards, run
   **without** any `HSA_OVERRIDE_GFX_VERSION` first — the backend sets it
   itself when your card needs it, and overriding a natively-supported GPU
   only forces it onto foreign kernels. See
-  [Pull and run (AMD GPU / ROCm)](#pull-and-run-amd-gpu--rocm) above for when
+  [Build and run (AMD GPU / ROCm)](#build-and-run-amd-gpu--rocm) above for when
   to set one by hand.
 - More entries: [docs/install/troubleshooting.md](troubleshooting.md).
 
@@ -676,3 +573,7 @@ containers or forwarded clients may share that network identity. See
 ### CTranslate2 compatibility
 
 CUDA images include an isolated cuDNN 8 compatibility library directory for WhisperX and faster-whisper alongside the base PyTorch cuDNN 9 runtime. The image build verifies the compatibility libraries exist. ROCm images skip this NVIDIA-only dependency.
+
+## Build and test the trimmed app in Docker
+
+See the steps below.

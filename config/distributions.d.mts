@@ -1,9 +1,9 @@
-export type DistributionTarget = "direct" | "microsoft-store" | "snap-store" | "mac-app-store";
+export type DistributionTarget = "direct";
 
-export type ApplicationUpdateOwner = "application" | "store";
-export type RuntimeCodePolicy = "user-initiated-download" | "bundled-only";
-export type FileAccessPolicy = "user-selected" | "confined" | "sandbox-scoped";
-export type SigningPolicy = "platform" | "authenticode" | "store-assertion" | "apple-distribution";
+export type ApplicationUpdateOwner = "application";
+export type RuntimeCodePolicy = "user-initiated-download";
+export type FileAccessPolicy = "user-selected";
+export type SigningPolicy = "platform";
 
 export interface DistributionProfile {
   readonly target: DistributionTarget;

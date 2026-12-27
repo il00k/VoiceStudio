@@ -39,37 +39,17 @@ class IsolatedFasterWhisperBackend(SubprocessASRBackend):
     gpu_compat = ("cuda", "cpu")
 
     @classmethod
-    def runtime_gpu_compat(cls):
-        from core.windows_rocm.ct2 import gpu_compatible
-
-        return gpu_compatible()
-
-    @classmethod
     def is_available(cls) -> tuple[bool, str]:
-        """Require the sidecar and admit ROCm through a child before native imports."""
+        """Require the sidecar and an importable faster-whisper."""
         from core.execstack import ensure_ctranslate2_loadable
-        from core.windows_rocm.asr_isolation import availability_status as isolated_status
-        from core.windows_rocm.ct2 import availability_status
-
-        status = isolated_status()
-        if status is None:
-            status = availability_status()
-        if status is not None:
-            if not cls.sidecar_script().is_file():
-                return False, "ASR sidecar script missing; reinstall VoiceStudio"
-            return status
 
         ok, detail = ensure_ctranslate2_loadable()
         if not ok:
             return False, f"faster-whisper cannot load CTranslate2: {detail}"
         try:
             from core import import_probe
-            from core.windows_rocm.ct2 import prepare_import
 
-            prepare_import()
-            import_probe.ensure_importable(
-                "faster_whisper", prepare="core.windows_rocm.ct2:prepare_import"
-            )
+            import_probe.ensure_importable("faster_whisper")
         except ImportError as e:
             return False, f"faster-whisper not installed: {e}"
         except Exception as e:  # noqa: BLE001 - native load failure / probe crash

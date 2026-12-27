@@ -537,22 +537,14 @@ def _asr_backend_targets(request):
 def neutral_asr_host(monkeypatch, request):
     """A CPU-only host for ASR selection tests, whatever machine runs them.
 
-    ``_auto_detect`` reads MPS, CUDA, ROCm-Torch and the Windows HIP install
-    before any test stub of ``_probe_available`` matters, so a selection test
-    that pins only some of them passes on a plain runner and fails on an Apple
-    Silicon or Windows ROCm host (#3549). Every predicate starts False here;
-    a test opts back in to the hardware it is about. The Windows HIP checks
-    are imported lazily by the code under test from ``sys.modules``, so they
-    are patched on the module that is canonical NOW, not on an alias an
-    earlier ``sys.modules`` purge left behind. The warm transcription instance
+    ``_auto_detect`` reads MPS, CUDA and ROCm-Torch before any test stub of
+    ``_probe_available`` matters, so a selection test that pins only some of
+    them passes on a plain runner and fails on an Apple Silicon or ROCm host
+    (#3549). Every predicate starts False here; a test opts back in to the
+    hardware it is about. The warm transcription instance
     is released on both sides so a cached engine never outlives its stubs
     (with an explicit clock: a test may have stubbed ``time.monotonic``).
     """
-    import importlib
-
-    hip = importlib.import_module("core.windows_rocm.ct2")
-    monkeypatch.setattr(hip, "windows_hip_installed", lambda: False)
-    monkeypatch.setattr(hip, "hip_ct2_available", lambda: False)
     targets = _asr_backend_targets(request)
     for mod in targets:
         for name in ("_mps_available", "_cuda_reported_available", "_rocm_torch",

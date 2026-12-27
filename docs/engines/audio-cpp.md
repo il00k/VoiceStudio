@@ -1,7 +1,7 @@
 # VoiceStudio — audio.cpp Engines (Breeze-TTS-2, dots.tts, Fish Audio Drama 3)
 
 [audio.cpp](https://github.com/0xShug0/audio.cpp) is a pure-C++ ggml audio
-inference framework with prebuilt binaries for Windows, macOS, and Linux and
+inference framework with prebuilt Linux binaries and
 no Python dependency. VoiceStudio discovers the compute providers compiled
 into the installed binary and selects the best available device. VoiceStudio drives its
 `audiocpp_server` over loopback HTTP. Three engines share one runtime:
@@ -42,10 +42,7 @@ into the installed binary and selects the best available device. VoiceStudio dri
 
 | Host | Binary | Compute |
 |---|---|---|
-| Windows x64 | CPU, Vulkan, CUDA 12.4/13.3 prebuilts | CPU, Vulkan, CUDA |
 | Linux x64 | CPU and Vulkan prebuilts (need GLIBC 2.43, see below) | CPU, Vulkan; CUDA/ROCm from a self-build |
-| macOS arm64 | upstream Metal prebuilt | Metal + CPU |
-| macOS x64 | upstream `metal` archive (Metal disabled by upstream) | CPU |
 | Linux aarch64 | none upstream | unavailable in v1 |
 
 VoiceStudio runs `audiocpp_server --list-devices` once per installed binary,
@@ -91,39 +88,24 @@ For a user-managed runtime:
 
 1. Download the v0.9.7 prebuilt for your platform from
    [audio.cpp releases](https://github.com/0xShug0/audio.cpp/releases/tag/v0.9.7)
-   and extract it. Use the Vulkan archive on Windows, or the `vulkan-portable` one on
-   Linux (the plain Linux build stops with an illegal instruction on some CPUs), for broad GPU
-   support, the CPU archive when Vulkan is unavailable, or the matching CUDA
-   archive on Windows for NVIDIA. A Windows CUDA install needs both the
-   `bin-…-cuda…` and matching `cudart-…-cuda…` archives extracted into the
-   same directory, as required by upstream. Linux archives do not preserve the
+   and extract it. Use the `vulkan-portable` archive for broad GPU support
+   (the plain Linux build stops with an illegal instruction on some CPUs), or
+   the CPU archive when Vulkan is unavailable. Linux archives do not preserve the
    executable bit, so run `chmod +x audiocpp_server` after extracting one.
 
    Verify the archive before extracting it. The pinned SHA-256 checksums are:
 
    | Archive | SHA-256 |
    |---|---|
-   | `audio-v0.9.7-bin-windows-x64-cpu-portable.zip` | `d6eb194ad9e009d962ac0274825bb042e12d9db82976ca992d6c27cbc6bd078f` |
-   | `audio-v0.9.7-bin-windows-x64-vulkan.zip` | `cb0ba56ec98371c535703a1f2b86ea295a1298edfcd6aadb3d6d1fd468d992be` |
-   | `audio-v0.9.7-bin-windows-x64-cuda12.4.zip` | `441597172ea58ce1ff8d0b78e30e65dbc71897cb8d2abd6df0bc717e64120cce` |
-   | `audio-v0.9.7-cudart-windows-x64-cuda12.4.zip` | `4a4118d416c211671709c2237cd0ea3b8be4783f02ad894dff8571fabf4cc99a` |
-   | `audio-v0.9.7-bin-windows-x64-cuda13.3.zip` | `151c940ec23a0cfa1b6daba554f086bc4e232762095350c6f519c104b30125c7` |
-   | `audio-v0.9.7-cudart-windows-x64-cuda13.3.zip` | `09da3ba1498629ffd21a085ae14d66cc191f3c80faec30307a04301419da74b0` |
    | `audio-v0.9.7-bin-ubuntu-x64-cpu.tar.gz` | `6d6069c2a14dab9f128476b3e440147678cf5a96a48f22f6889ce605aff9bb57` |
    | `audio-v0.9.7-bin-ubuntu-x64-vulkan-portable.tar.gz` | `31b238ae41289fd72829fd0bf83c0813eef9e4ba99dcb407baf64161875eb91a` |
-   | `audio-v0.9.7-bin-macos-arm64-metal.tar.gz` | `10a56675e169c68a3c61fbf87d9243e3cb549352e74babc919cdf93ab86f215f` |
-   | `audio-v0.9.7-bin-macos-x64-metal.tar.gz` | `0f9a802e43ac100f62704e50858c2d1373b4e7d4803c0f1f7cbdc3485ae3779c` |
 
-   Run `sha256sum <archive>` on Linux, `shasum -a 256 <archive>` on macOS,
-   or `Get-FileHash <archive> -Algorithm SHA256` in PowerShell and compare the
-   complete result with the table.
-2. Set `OMNIVOICE_AUDIOCPP_BIN` to the `audiocpp_server` binary
-   (`audiocpp_server.exe` on Windows):
+   Run `sha256sum <archive>` and compare the complete result with the table.
+2. Set `OMNIVOICE_AUDIOCPP_BIN` to the `audiocpp_server` binary:
 
    ```bash
-   # macOS / Linux
-   echo 'export OMNIVOICE_AUDIOCPP_BIN=$HOME/apps/audio.cpp/audiocpp_server' >> ~/.zshrc
-   source ~/.zshrc
+   echo 'export OMNIVOICE_AUDIOCPP_BIN=$HOME/apps/audio.cpp/audiocpp_server' >> ~/.bashrc
+   source ~/.bashrc
    ```
 
    Alternatively set `OMNIVOICE_AUDIOCPP_DIR` to the directory containing it.
@@ -142,9 +124,8 @@ downloads anything, generates one sentence and prints where the WAV was written.
 
 ## dots.tts
 
-`audiocpp-dots` runs dots.tts SOAR on the same runtime, so it works on Windows
-as well as macOS and Linux — unlike the Python [dots.tts engine](dots-tts.md),
-which has no Windows install path ([#2665](https://github.com/debpalash/VoiceStudio/issues/2665)).
+`audiocpp-dots` runs dots.tts SOAR on the same runtime, as an alternative to
+the Python [dots.tts engine](dots-tts.md).
 
 1. Install the runtime as above.
 2. In **Model Catalogue (TTS tab → audio.cpp · dots.tts → Weights)**, install
@@ -187,7 +168,7 @@ These are starting points, not memory limits. The same 35B-A3B model uses
 different weight precision and cache sizes. More precision does not guarantee
 a better voice match. [Disk staging](https://github.com/0xShug0/audio.cpp/blob/v0.9.7/docs/models/fish_drama3.md)
 loads expert weights on demand, so allow space for the full GGUF on a fast local
-drive, ample system RAM and a slower first request. In a short Windows test,
+drive, ample system RAM and a slower first request. In a short upstream test on Windows,
 the CPU fallback used about 15 GiB of resident system memory for the server
 alone. Other applications, longer references and longer scripts can increase
 memory pressure.
@@ -221,7 +202,7 @@ To choose another precision, set `OMNIVOICE_AUDIOCPP_DRAMA3_PACKAGE` to the
 exact pinned filename, restart and install that file in the catalogue.
 The 12 GB suggestion is `drama-3-backbone-8bit-experts-Q2_K.gguf`.
 Removing a package in the catalogue keeps other quantizations.
-If a repair copied a model file on Windows,
+If a repair copied a model file,
 uninstall also removes its original cached blob when no other snapshot needs it.
 The managed server keeps its configuration under
 `audiocpp-drama3/` in the app data directory.

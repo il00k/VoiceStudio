@@ -9,8 +9,7 @@ You can also go to **Settings → General → Language**.
 
 The interface switches immediately and remembers the choice on this device.
 Your project text, voice and dubbing languages stay the same. The desktop app
-and [phone apps](mobile.md#change-the-app-language) include the translations
-for offline use. The web interface loads the selected language from your
+includes the translations for offline use. The web interface loads the selected language from your
 VoiceStudio server.
 
 ![The globe opens a searchable menu in the top-right corner of VoiceStudio](assets/interface-language.png)

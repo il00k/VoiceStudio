@@ -862,10 +862,8 @@
             # ── extraResources (electron-builder.config.mjs) ──────────────
             mkdir -p "$resources/brand"
             install -Dm644 electron/build/icons/icon.png "$resources/brand/icon.png"
-            install -Dm644 electron/build/icons/icon.ico "$resources/brand/icon.ico"
             install -Dm644 electron/build/icons/32x32.png "$resources/brand/32x32.png"
             install -Dm644 electron/build/icons/tray-recording.png "$resources/brand/tray-recording.png"
-            install -Dm644 electron/build/icons/icon-macos.png "$resources/brand/icon-macos.png"
             install -Dm644 electron/build/icons/trayTemplate.png "$resources/brand/trayTemplate.png"
             install -Dm644 electron/build/icons/trayRecordingTemplate.png "$resources/brand/trayRecordingTemplate.png"
 
@@ -891,10 +889,6 @@
             install -Dm644 config/app.json "$resources/config/app.json"
             install -Dm644 config/analytics.json "$resources/config/analytics.json"
             install -Dm644 config/diagnostics.json "$resources/config/diagnostics.json"
-            # stageRuntimeSources (runtime-project.ts SOURCES) copies these on
-            # every platform and fails setup when one is missing.
-            install -Dm644 scripts/windows-rocm-recipe.json "$resources/scripts/windows-rocm-recipe.json"
-            install -Dm644 scripts/smoke_windows_rocm.py "$resources/scripts/smoke_windows_rocm.py"
 
             # runtime-project.ts looks for <resources>/tools/uv before falling
             # back to a download, so ship nixpkgs' uv and skip the installer
@@ -1155,13 +1149,9 @@
               config/app.json \
               config/analytics.json \
               config/diagnostics.json \
-              scripts/windows-rocm-recipe.json \
-              scripts/smoke_windows_rocm.py \
               brand/icon.png \
-              brand/icon.ico \
               brand/32x32.png \
               brand/tray-recording.png \
-              brand/icon-macos.png \
               brand/trayTemplate.png \
               brand/trayRecordingTemplate.png \
               bin/omnivoice-tts-linux-x86_64 \

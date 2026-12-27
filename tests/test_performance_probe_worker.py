@@ -8,9 +8,7 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def no_native_startup(monkeypatch):
-    runtime = importlib.import_module("core.windows_rocm.runtime")
     asr = importlib.import_module("services.asr_backend")
-    monkeypatch.setattr(runtime, "initialize_dll_search", lambda: None)
     monkeypatch.setattr(asr, "_DEEP_IMPORT_BROKEN", {})
 
 
@@ -18,11 +16,7 @@ def test_worker_ct2_import_failure_disqualifies_optimistic_availability(monkeypa
     """Reject optimistic ASR readiness when the actual CT2 import fails."""
     worker = importlib.import_module("services._performance_probe")
     asr = importlib.import_module("services.asr_backend")
-    ct2 = importlib.import_module("core.windows_rocm.ct2")
     monkeypatch.setattr(asr, "_probe_available", lambda cls: True)
-    monkeypatch.setattr(ct2, "prepare_import", lambda: None)
-    policy = importlib.import_module("core.windows_rocm.isolation_policy")
-    monkeypatch.setattr(policy, "isolation_required", lambda: False)
     original = importlib.import_module
 
     def unavailable(name, *args):
@@ -82,28 +76,6 @@ def test_worker_retains_parent_deep_failure_exclusions(monkeypatch):
     asr = importlib.import_module("services.asr_backend")
     monkeypatch.setattr(asr.FasterWhisperBackend, "is_available", classmethod(lambda cls: (True, "ready")))
     assert worker.check("asr", "faster-whisper", ("faster-whisper",))[1] is False
-
-
-def test_dll_search_precedes_tts_runtime_import(monkeypatch):
-    """Initialize DLL search paths before importing the TTS runtime."""
-    import builtins
-
-    worker = importlib.import_module("services._performance_probe")
-    runtime = importlib.import_module("core.windows_rocm.runtime")
-    initialized = []
-    monkeypatch.setattr(runtime, "initialize_dll_search", lambda: initialized.append(True))
-    original = builtins.__import__
-
-    def ordered(name, *args, **kwargs):
-        """Assert DLL search initialization precedes TTS import and delegate the import."""
-        if name == "services.tts_backend":
-            assert initialized
-        return original(name, *args, **kwargs)
-
-    monkeypatch.setattr(builtins, "__import__", ordered)
-    monkeypatch.setitem(sys.modules, "services.tts_backend", SimpleNamespace(
-        get_backend_class=lambda engine: SimpleNamespace(is_available=lambda: (True, "ready"))))
-    assert worker.check("tts", "omnivoice") == ("omnivoice", True)
 
 
 @pytest.mark.parametrize("requested", ["faster-whisper-isolated", "auto"])

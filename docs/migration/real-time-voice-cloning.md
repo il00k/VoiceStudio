@@ -87,14 +87,8 @@ MOSS-TTS-Nano), the heavier cloning engines want a GPU.
 
 ## Install
 
-Grab the installer for your OS from the
-[Releases page](https://github.com/debpalash/VoiceStudio/releases/latest),
-then follow the guide for your platform end-to-end:
+Build or download the Linux AppImage or deb, then follow the guide end-to-end:
 
-* macOS — [docs/install/macos.md](../install/macos.md)
-  (Apple Silicon; Intel Macs can't run the local backend — PyTorch
-  dropped Intel-Mac wheels — but can point the UI at a remote backend)
-* Windows — [docs/install/windows.md](../install/windows.md)
 * Linux — [docs/install/linux.md](../install/linux.md)
 * Docker — [docs/install/docker.md](../install/docker.md)
 

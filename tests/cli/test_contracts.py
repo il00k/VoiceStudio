@@ -43,7 +43,10 @@ class ContractTests(unittest.TestCase):
                     self.assertIn(command.upload, contracts[command.name]['fields'])
 
     def test_settings_write_fields_match_backend(self):
-        schema = json.loads((ROOT / 'mobile/contract/openapi.json').read_text(encoding='utf-8'))
+        spec = importlib.util.spec_from_file_location('cli_contract_export', ROOT / 'scripts/export_cli_contract.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        schema = module.openapi_schema()
         for route, field in SETTINGS.values():
             with self.subTest(route=route):
                 body = schema['paths']['/api/settings/' + route]['put']['requestBody']['content']['application/json']['schema']

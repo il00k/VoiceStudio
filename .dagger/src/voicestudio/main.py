@@ -5,7 +5,6 @@ laptop and in CI. Every step is content-addressed: unchanged inputs are a cache
 hit, so a re-run after a docs-only edit re-executes nothing.
 
     dagger call frontend-tests
-    dagger call mobile-tokens
     dagger call python-tests
     dagger call check          # everything, in parallel
 """
@@ -73,15 +72,6 @@ class Voicestudio:
         return await self._node(source).with_exec(["bun", "run", "test:frontend"]).stdout()
 
     @function
-    async def mobile_tokens(self, source: Source) -> str:
-        """Mobile theme tokens match the Electron theme."""
-        return await (
-            self._node(source)
-            .with_exec(["bun", "--no-install", "scripts/export-mobile-tokens.ts", "--check"])
-            .stdout()
-        )
-
-    @function
     async def python_tests(
         self,
         source: Source,
@@ -134,7 +124,6 @@ class Voicestudio:
         """Run every check concurrently; fails if any fails."""
         results = await asyncio.gather(
             self.frontend_tests(source),
-            self.mobile_tokens(source),
             self.python_tests(source, git),
         )
         return "\n".join(r.strip().splitlines()[-1] for r in results if r.strip())

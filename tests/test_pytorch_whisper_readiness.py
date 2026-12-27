@@ -45,10 +45,8 @@ def test_runtime_worker_checks_pipeline_without_recursive_child(monkeypatch, req
 
     worker = importlib.import_module('services._performance_probe')
     asr = importlib.import_module('services.asr_backend')
-    runtime = importlib.import_module('core.windows_rocm.runtime')
     readiness = importlib.import_module('services.performance_readiness')
     probe = importlib.import_module('services.performance_probe')
-    monkeypatch.setattr(runtime, 'initialize_dll_search', lambda: None)
     monkeypatch.setattr(readiness, 'package_available', lambda name: True)
     monkeypatch.setattr(asr, '_DEEP_IMPORT_BROKEN', {})
     monkeypatch.setattr(asr, '_auto_detect', lambda: 'pytorch-whisper')

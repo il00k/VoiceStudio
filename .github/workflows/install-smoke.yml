@@ -22,7 +22,6 @@ on:
       - 'pyproject.toml'
       - 'vendor/wheels/**'
       - 'config/**'
-      - 'store/**'
       - 'electron/package.json'
       - 'electron/electron-builder.config.mjs'
       - 'electron/build/**'
@@ -42,11 +41,8 @@ on:
       - 'README.md'
       - 'LICENSE'
       - 'LICENSE-NOTICE.md'
-      - 'scripts/windows-rocm-recipe.json'
-      - 'scripts/smoke_windows_rocm.py'
       - 'electron/*vite*.config.ts'
       - 'electron/T3CODE-LICENSE.txt'
-      - 'deploy/install-worker/**'
       - 'backend/services/sidecar_*.py'
       - 'backend/services/rocm_sidecar_index.py'
       - 'backend/services/media_tools.py'
@@ -75,7 +71,6 @@ on:
       - 'pyproject.toml'
       - 'vendor/wheels/**'
       - 'config/**'
-      - 'store/**'
       - 'electron/package.json'
       - 'electron/electron-builder.config.mjs'
       - 'electron/build/**'
@@ -95,11 +90,8 @@ on:
       - 'README.md'
       - 'LICENSE'
       - 'LICENSE-NOTICE.md'
-      - 'scripts/windows-rocm-recipe.json'
-      - 'scripts/smoke_windows_rocm.py'
       - 'electron/*vite*.config.ts'
       - 'electron/T3CODE-LICENSE.txt'
-      - 'deploy/install-worker/**'
       - 'backend/services/sidecar_*.py'
       - 'backend/services/rocm_sidecar_index.py'
       - 'backend/services/media_tools.py'
@@ -150,7 +142,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, macos-latest, windows-latest]
+        os: [ubuntu-22.04]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -178,14 +170,10 @@ jobs:
               "repos/$GITHUB_REPOSITORY/contents/.github/scripts/apt-retry.sh?ref=$GITHUB_SHA" > "$helper"
           fi
           bash "$helper" install build-essential pkg-config libasound2-dev libxdo-dev libxtst-dev libx11-dev libxkbcommon-dev libwayland-dev libssl-dev binutils zsync
-      - name: Native PowerShell safety cases
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: ./electron/tests/powershell-installer.ps1
       - name: Shell safety cases
         if: runner.os != 'Windows'
         working-directory: electron
-        run: node --test tests/shell-installer.test.mjs tests/installer-worker.test.mjs
+        run: node --test tests/shell-installer.test.mjs
       # Real uv, in temporary tool and config directories: the bundled command is
       # installed, replaces an existing desktop wrapper, and keeps its environment.
       - name: Command installation and launcher migration (macOS/Linux)
@@ -221,40 +209,3 @@ jobs:
           else
             test ! -e "$HOME/.local/bin/VoiceStudio"
           fi
-      - name: Install latest release (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: ./scripts/install.ps1 -Silent
-      - name: Verify and uninstall release (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $keys = @('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*')
-          $entry = Get-ItemProperty $keys -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match '^VoiceStudio(?: \d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?)?$' -and $_.UninstallString -match 'Uninstall VoiceStudio.exe' } | Select-Object -First 1
-          if (-not $entry) { throw 'Electron NSIS product not registered' }
-          & ./scripts/install.ps1 -Uninstall -Silent
-          if (Get-ItemProperty $keys -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match '^VoiceStudio(?: \d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?)?$' -and $_.UninstallString -match 'Uninstall VoiceStudio.exe' }) { throw 'Electron remains registered after uninstall' }
-      - name: Build and install main (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
-            # Exercise the PR source as main before its installer changes are merged.
-            $bare = Join-Path $env:RUNNER_TEMP 'voicestudio-main.git'
-            git init --bare -q --initial-branch=main $bare
-            git --git-dir $bare config receive.shallowUpdate true
-            git push $bare HEAD:refs/heads/main
-            $env:GIT_CONFIG_COUNT = '1'
-            $env:GIT_CONFIG_VALUE_0 = 'https://github.com/debpalash/VoiceStudio.git'
-            $env:GIT_CONFIG_KEY_0 = "url.file:///$($bare.Replace('\', '/')).insteadOf"
-          }
-          ./scripts/install.ps1 -Main -Silent
-      - name: Verify and uninstall Electron (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $keys = @('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*')
-          $entry = Get-ItemProperty $keys -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match '^VoiceStudio(?: \d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?)?$' -and $_.UninstallString -match 'Uninstall VoiceStudio.exe' } | Select-Object -First 1
-          if (-not $entry) { throw 'Electron NSIS product not registered' }
-          & ./scripts/install.ps1 -Uninstall -Silent
-          if (Get-ItemProperty $keys -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match '^VoiceStudio(?: \d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?)?$' -and $_.UninstallString -match 'Uninstall VoiceStudio.exe' }) { throw 'Electron remains registered after uninstall' }

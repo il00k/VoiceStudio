@@ -4,8 +4,7 @@
 
 | Need | Guide |
 | --- | --- |
-| Install and troubleshoot | [Platform downloads](../README.md#platforms) · [Troubleshooting](install/troubleshooting.md) · [Upgrade from Tauri](electron-migration.md) |
-| Phone apps | [iOS and Android](mobile.md) |
+| Install and troubleshoot | [Install](../README.md#install) · [Troubleshooting](install/troubleshooting.md) · [Upgrade from Tauri](electron-migration.md) |
 | Models and hardware | [Engine guides](engines/README.md) · [Model downloads](downloading-models.md) |
 | Speech and cloning | [Voice design](voice-design.md) · [Expressive speech](expressive-speech.md) · [Audio quality](audio-quality.md) |
 | Dubbing | [Multi-speaker guide](dubbing/multi-speaker-guide.md) · [Translation](dubbing/translation-engines.md) · [Exports](dubbing/export.md) |
@@ -22,7 +21,6 @@
 | Repository layout | [Project structure](STRUCTURE.md) |
 | Shipping capabilities | [Feature catalog](feature-catalog.md) · [Electron parity](../electron/PARITY.md) |
 | Planned work | [Live roadmap](ROADMAP.md) |
-| Release and distribution | [Release checklist](RELEASING.md) · [Store publishing](STORE-PUBLISHING.md) |
 | Model licensing | [Inventory](licensing/model-inventory.md) · [Review workflow](licensing/model-review-workflow.md) |
 | Designs and decisions | [Design references](specs/README.md) · [Architecture decisions](adr/) |
 

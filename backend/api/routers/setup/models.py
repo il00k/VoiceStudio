@@ -175,14 +175,6 @@ def _memory_estimate(model: dict, hardware: dict) -> dict | None:
     )):
         _, ram, gpu = whisper_working_set(repo)
         ct2_gpu = hardware["device"] == "cuda"
-        if hardware["device"] == "rocm" and "faster-whisper" in engines:
-            from core.windows_rocm.ct2 import hip_ct2_available
-
-            # The request owns a copy of this snapshot. Verify the DLL once
-            # across curation and row estimates, never across requests.
-            if "hip_ct2_available" not in hardware:
-                hardware["hip_ct2_available"] = hip_ct2_available()
-            ct2_gpu = hardware["hip_ct2_available"]
         if "pytorch-whisper" in engines and dedicated:
             from services.asr_backend import PyTorchWhisperBackend
 

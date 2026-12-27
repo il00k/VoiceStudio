@@ -14,16 +14,15 @@ points here. Complete the setup, not just a plan.
 
 ## Steps
 
-1. **Load context.** Read the install guide for this OS ([macOS](macos.md) ·
-   [Windows](windows.md) · [Linux](linux.md); [Docker](docker.md) is a headless backend, not the desktop app),
+1. **Load context.** Read the [Linux install guide](linux.md) ([Docker](docker.md) is a headless backend, not the desktop app),
    [performance](../performance.md) and
    [`skills/voicestudio/SKILL.md`](../../skills/voicestudio/SKILL.md). If your agent
    supports skills, install it with `npx skills add debpalash/VoiceStudio`.
 2. **Inspect the device.** OS, CPU architecture, GPU, RAM/VRAM, free disk, and any
    existing VoiceStudio install, backend or downloaded models.
 3. **Install.**
-   - Default: the latest stable release asset named `VoiceStudio-<version>-*` for this
-     OS and architecture (`VoiceStudio-Electron-*` up to v0.5.7-beta.3) (macOS `.dmg`, Windows `.exe`, Linux `.AppImage` or `.deb`),
+   - Default: build the Linux `.AppImage` and `.deb` with `bun run dist`, or use the
+     latest upstream release asset `VoiceStudio-<version>-linux-x64.AppImage` or `.deb`,
      or the [install script](script.md).
    - From source: follow [`electron/README.md`](../../electron/README.md) —
      run `bun run dev` from the repository root. It installs the JavaScript and,

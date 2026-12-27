@@ -50,26 +50,9 @@ If you launch VoiceStudio from a terminal or CI and prefer env-var management,
 export `HF_TOKEN` from your shell's startup file:
 
 ```bash
-# macOS (zsh — default since 10.15)
-echo 'export HF_TOKEN=hf_yourtokenhere' >> ~/.zshrc && source ~/.zshrc
-
-# Linux (bash)
+# bash
 echo 'export HF_TOKEN=hf_yourtokenhere' >> ~/.bashrc && source ~/.bashrc
 ```
-
-**Windows PowerShell** — write to user-scope environment:
-
-```powershell
-[Environment]::SetEnvironmentVariable("HF_TOKEN","hf_yourtokenhere","User")
-```
-
-That persists for new shells. Close and reopen PowerShell or your terminal
-to see it.
-
-> **Don't use `setx`.** `setx HF_TOKEN "hf_..."` writes the variable but
-> *doesn't propagate to the current shell* — a common source of "I set it
-> but it's empty" bug reports. Use the in-app Settings → Credentials path or
-> the `[Environment]::SetEnvironmentVariable` one-liner above.
 
 ## Setting via `huggingface-cli`
 
@@ -118,8 +101,6 @@ process).
 
 Opening onboarding or Settings only reads local token presence and masked previews; it does not contact Hugging Face. Untested tokens are shown as **Not tested**, and onboarding reports where a token was found without claiming it is valid. **Test now** explicitly contacts Hugging Face. Replacing a saved token does not revoke the previous token on Hugging Face.
 
-
-Windows automatically shortens the model cache path while keeping the normal CLI token location. If only a previous VoiceStudio short-cache token exists, the app continues using that file. An existing normal CLI token takes priority; explicit token or cache overrides remain authoritative. Credentials are never copied between these locations.
 
 The CLI row reads only the selected local file, without OAuth refresh or environment-token fallback. **Also clear saved HuggingFace CLI token files** removes both active and stored-token files at recognized automatic locations, so an older app token cannot reappear on restart. Explicit overrides limit clearing to their selected location. Clearing only the app token preserves CLI files; neither action revokes tokens on Hugging Face or changes Git credentials. A file permission failure is reported instead of claiming the files were cleared.
 

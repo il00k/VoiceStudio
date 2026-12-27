@@ -1,23 +1,9 @@
 # Shell installer (Electron)
 
-The shell installer supports macOS (Apple Silicon and Intel) and Linux x64.
-On Windows, download the `VoiceStudio-…-win-x64.exe` installer (or
-`…-win-arm64.exe` on a Snapdragon/ARM PC) from
-[Releases](https://github.com/debpalash/VoiceStudio/releases).
-
-Or use PowerShell. Use the `.ps1` URL: the bare `/install` URL is not guaranteed to detect PowerShell and can return the shell script (#2973):
-
-```powershell
-irm https://voicestudio.sh/install.ps1 | iex
-$env:VOICESTUDIO_VERSION='X.Y.Z'; irm https://voicestudio.sh/install.ps1 | iex
-# Clear a previous version override before selecting main:
-Remove-Item Env:VOICESTUDIO_VERSION -ErrorAction SilentlyContinue
-$env:VOICESTUDIO_INSTALL_MODE='main'; irm https://voicestudio.sh/install.ps1 | iex
-```
-
-On ARM64 Windows the script installs the native ARM64 build and falls back to the x64 build when a release has none. Windows main builds also need Visual Studio C++ build tools (plus the ARM64 build tools on ARM). The script builds
-an NSIS installer, opens its setup wizard, and waits for completion. Environment
-overrides persist in the terminal; remove them to return to latest-release mode.
+The shell installer supports Linux x64. By default it installs an upstream
+release, because this branch publishes none. `--main` builds the current `main`
+instead. The `voicestudio.sh` URLs serve the upstream script; from a checkout of
+this branch, run `sh scripts/install.sh` with the same flags.
 
 ```sh
 # Latest stable Electron release
@@ -46,27 +32,18 @@ straight from the repository, or clone it and run `scripts/install.sh`:
 curl -fsSL https://raw.githubusercontent.com/debpalash/VoiceStudio/main/scripts/install.sh | sh
 ```
 
-Requires curl and `shasum` (included on macOS) or `sha256sum`. The installer
-resolves the latest GitHub release tag, downloads the Electron DMG or AppImage,
+Requires curl and `sha256sum` or `shasum`. The installer
+resolves the latest upstream GitHub release tag, downloads the AppImage,
 and verifies its exact filename against that release's `SHA256SUMS.txt`.
 Missing packages, missing checksums, and checksum mismatches stop installation.
 The frozen `latest.json` Tauri updater feed is not used. Releases without an
 Electron package cannot be installed through this script.
 
-Quit VoiceStudio completely before replacing it (Command-Q on macOS). The shell
+Quit VoiceStudio completely before replacing it. The shell
 installer refuses to replace or uninstall a running app when `pgrep` is available,
-and checks again before replacing files. macOS refreshes the installed app's
-Launch Services registration so Launchpad can find the new version.
-macOS installs `VoiceStudio.app` in
-`/Applications`, or `~/Applications` if `/Applications` is not writable.
-On macOS the installer also clears the `com.apple.quarantine` flag and, when
-`codesign --verify --deep --strict` fails (releases shipped before the build
-signed ad hoc, #2763), re-signs the bundle ad hoc so Gatekeeper does not report
-"damaged". A valid or notarized signature is never touched. On an Intel Mac it
-prints that the local backend needs Apple Silicon.
-Linux installs the AppImage as `~/.local/bin/VoiceStudio`. Current builds expose
-the package's unified `voicestudio` command through `~/.local/bin` on macOS and
-Linux and configure PATH for Bash, Zsh, POSIX and Fish shells.
+and checks again before replacing files.
+The script installs the AppImage as `~/.local/bin/VoiceStudio`. Current builds expose
+the package's unified `voicestudio` command through `~/.local/bin` and configure PATH for Bash, Zsh, POSIX and Fish shells.
 No separate Python installation is required. An existing custom launcher is
 preserved: conflicting ownership stops installation before replacing the app;
 see [Terminal command](#terminal-command). A command already
@@ -167,11 +144,10 @@ selects an Electron user-data directory and is passed to the app it starts;
 starting the app in the background needs a graphical session; over SSH or on a
 server, run a backend yourself and pass `--url`.
 
-On macOS and Linux direct downloads, the app links `~/.local/bin/voicestudio` when
+For a downloaded AppImage, the app links `~/.local/bin/voicestudio` when
 it starts. On the first launch, if new terminals would not find `~/.local/bin`,
 it also adds a marked block (`# VoiceStudio terminal command`) to your shell
-profiles, as Windows installers and Linux packages put the command on PATH
-themselves. It does this once: if you remove the block, it stays removed, and
+profiles, as the deb puts the command on PATH itself. It does this once: if you remove the block, it stays removed, and
 **Settings → General → Terminal command → Add to terminal** adds it back.
 
 For older AppImages, the first metadata read extracts the application's manifest.
@@ -183,13 +159,6 @@ using Python 3.11+ and uv:
 
 ```bash
 PYTHONPATH=cli python3 -m voicestudio_cli.install ./cli
-```
-
-In PowerShell:
-
-```powershell
-$env:PYTHONPATH = 'cli'
-python -m voicestudio_cli.install ./cli
 ```
 
 If the command already exists, installation stops. `--replace-launcher` explicitly
@@ -204,8 +173,7 @@ an update, the same as from the app. The terminal command makes no update
 request of its own, and otherwise contacts only the backend it is connected to;
 choose the update channel in **Settings → Updates**. Installations managed by
 a package manager (`VOICESTUDIO_DISABLE_UPDATER=1`) are updated by that package
-manager. Store-managed installations remain owned by their store and
-source installations require rebuilding. Installing the terminal command with uv
+manager. Source installations require rebuilding. Installing the terminal command with uv
 or pip does not make either tool responsible for updating the application.
 
 ## Uninstall
@@ -216,27 +184,17 @@ Quit VoiceStudio, then run:
 curl -fsSL https://voicestudio.sh/install | sh -s -- --uninstall
 ```
 
-On macOS this removes the Electron app from `/Applications` and `~/Applications`;
-on Linux it removes the script-installed `~/.local/bin/VoiceStudio` AppImage.
+This removes the script-installed `~/.local/bin/VoiceStudio` AppImage.
 It also removes its own command symlink, leaving independently installed CLI
 packages and custom launchers alone. Shared PATH entries remain available to
 other tools.
 `VOICESTUDIO_INSTALL_DIR` restricts removal to a custom installation directory.
-On macOS the app is unregistered and moved into a uniquely named folder in Trash;
-it is never kept as a hidden application under `/Applications`, where Launchpad
-can still discover it. Linux uses a hidden sibling recovery directory. The exact
+The script moves the app into a hidden sibling recovery directory. The exact
 recovery path is printed. Restore it by moving the app back, or delete that copy to
 reclaim disk space. Package-manager installations must be removed through their
 package manager. Archived Tauri apps are not removed.
 
-```powershell
-Remove-Item Env:VOICESTUDIO_VERSION -ErrorAction SilentlyContinue
-$env:VOICESTUDIO_INSTALL_MODE='uninstall'; irm https://voicestudio.sh/install.ps1 | iex
-```
-
-Windows skips archived Tauri registry entries and opens one verified Electron uninstall wizard.
-Use `-Silent` for unattended Windows install/uninstall (for example, CI); interactive setup remains the default. All platforms preserve
-settings, projects, backend environments and models. To delete app data, use
+Uninstalling preserves settings, projects, backend environments and models. To delete app data, use
 VoiceStudio's in-app data-removal confirmation **before** uninstalling; the CLI
 does not guess custom storage locations or delete shared model caches.
 
@@ -245,8 +203,7 @@ does not guess custom storage locations or delete shared model caches.
 Install Git, Node.js 22 or newer, Bun (the version pinned in root
 `package.json`), stable Rust/Cargo, and uv before running `--main`. Packaging
 uses uv to build the bundled CLI with a pinned PyInstaller tool and Python 3.11.
-On macOS, install Xcode Command Line Tools (`xcode-select --install`); use a
-native arm64 terminal on Apple Silicon. On Debian/Ubuntu, install the native
+On Debian/Ubuntu, install the native
 dependencies used by the Electron build:
 
 ```sh
@@ -262,7 +219,8 @@ sudo zypper install -t pattern devel_basis
 sudo zypper install pkg-config alsa-devel xdotool-devel libXtst-devel   libX11-devel libxkbcommon-devel wayland-devel libopenssl-devel binutils zsync
 ```
 
-Other Linux distributions need equivalent development packages. A graphical
+Other Linux distributions, including Arch Linux, need equivalent development
+packages; the [Linux guide](linux.md#building-from-source) lists them. A graphical
 session and the normal Electron runtime libraries are required to run the app.
 The build downloads dependencies and may take several minutes and multiple GB.
 
@@ -272,29 +230,14 @@ and installs the result. Linux packaging clears the executable-stack flag on the
 bundled CLI’s Python library for compatibility with newer glibc versions.
 The installer leaves existing source checkouts untouched.
 Temporary files are removed on success or failure. Local packages are unsigned;
-normal OS security prompts may apply. No publishing occurs.
+No publishing occurs.
 
 Open the installed app to configure its local Python backend and choose models.
 The script does not start a development server or download model weights.
-Intel Macs can use the Electron UI with a remote backend; local Python/ML
-support remains subject to the engine's platform requirements.
 
 ## Installer regression tests
 
 From `electron/`, run `node --test tests/shell-installer.test.mjs`. These tests
 mock downloads and builds in temporary directories; they do not install an app
 or download models. A real packaged build and first-run smoke test are separate
-checks in the Electron release workflow.
-
-## Deployment
-
-`deploy/install-worker/worker.mjs` bundles the tested shell and PowerShell
-scripts rather than fetching mutable `main` content at request time. Deploy
-with `bunx wrangler deploy --config deploy/install-worker/wrangler.jsonc` after
-testing. Both `voicestudio.sh/install*` routes are retained. Existing Worker
-secrets are preserved. A deployment is needed for script updates to go live.
-
-Worker routing tests: `node --test tests/installer-worker.test.mjs` from
-`electron/`. PowerShell flow tests: `pwsh -NoProfile -File
-tests/powershell-installer.ps1`. They mock Windows setup execution; a real
-Windows install/build still needs a Windows machine.
+checks in the Electron packaging rehearsal workflow.

@@ -16,12 +16,9 @@ def load(monkeypatch):
     runtime = importlib.import_module("engines._asr_sidecar.runtime")
     cudnn8 = importlib.import_module("core.cudnn8")
     execstack = importlib.import_module("core.execstack")
-    ct2 = importlib.import_module("core.windows_rocm.ct2")
-    isolation = importlib.import_module("core.windows_rocm.asr_isolation")
+    device_caps = importlib.import_module("core.device_caps")
     monkeypatch.setattr(execstack, "ensure_ctranslate2_loadable", lambda: (True, "ok"))
-    monkeypatch.setattr(ct2, "prepare_import", lambda: None)
-    monkeypatch.setattr(ct2, "gpu_device_available", lambda: True)
-    monkeypatch.setattr(isolation, "isolation_required", lambda: False)
+    monkeypatch.setattr(device_caps, "detect_host_caps", lambda: types.SimpleNamespace(family="cuda"))
     calls = []
 
     class Model:
@@ -55,25 +52,3 @@ def test_with_cudnn_the_sidecar_keeps_the_gpu(load, monkeypatch):
 
     assert load(True) == [("cuda", "float16")]
 
-
-def test_a_windows_rocm_worker_never_imports_torch(monkeypatch):
-    """Torch's OpenMP beside CTranslate2's froze transcription there (#4706)."""
-    import builtins
-
-    from core import cudnn8
-    from core.windows_rocm import isolation_policy
-
-    real, attempts = builtins.__import__, []
-
-    def guarded(name, *args, **kwargs):
-        if name.split(".")[0] == "torch":  # recorded: the caller swallows errors
-            attempts.append(name)
-            raise ImportError(name)
-        return real(name, *args, **kwargs)
-
-    monkeypatch.setattr(cudnn8, "_status", None)
-    monkeypatch.setattr(isolation_policy.sys, "platform", "win32")
-    monkeypatch.setattr(isolation_policy.metadata, "version", lambda _name: "2.10.0+rocm7.2.1")
-    monkeypatch.setattr(builtins, "__import__", guarded)
-    usable, _reason = cudnn8.ctranslate2_cudnn_status()
-    assert usable and attempts == []

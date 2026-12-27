@@ -6,11 +6,9 @@ The two disagree on the commonest broken host (an AMD card + the NVIDIA-CUDA
 torch wheel the Windows installer ships), and the gap between them is the
 explanation.
 
-Advisory default: never raises, no network, **no subprocess**
-and no torch import — a registry read on Windows, a sysfs read on Linux — so it
-is safe to call from the cold-start probe. macOS returns ``()`` (Apple Silicon
-is reported through torch MPS, and Intel Macs have no accelerated path anyway).
-``require_complete=True`` propagates registry errors for safe provisioning.
+Never raises, no network, **no subprocess** and no torch import — a sysfs
+read on Linux — so it is safe to call from the cold-start probe. Other
+platforms return ``()``.
 """
 from __future__ import annotations
 
@@ -28,16 +26,6 @@ _PCI_VENDORS: dict[str, GPUVendor] = {
     "8086": "intel",
 }
 
-# Display adapter device-setup class GUID (GUID_DEVCLASS_DISPLAY in devguid.h)
-# — every installed graphics driver is a numbered subkey under it. A typo here
-# fails silently (OpenKey raises, the never-raises contract turns it into "no
-# GPUs"), which hid every Windows GPU until #2620; the value is pinned by
-# tests/test_gpu_report_amd_windows.py and its fake registry answers only this
-# exact path.
-_WIN_DISPLAY_CLASS = (
-    r"SYSTEM\CurrentControlSet\Control\Class"
-    r"\{4d36e968-e325-11ce-bfc1-08002be10318}"
-)
 _LINUX_DRM = "/sys/class/drm"
 _GB = 1024 ** 3
 _INTEL_IGPU_BDF = "0000:00:02.0"
@@ -58,34 +46,6 @@ class HostGPU:
 
 def _vendor_for(pci_vendor_id: str) -> GPUVendor | None:
     return _PCI_VENDORS.get(pci_vendor_id.strip().lower().removeprefix("0x"))
-
-
-def _vendor_id_from_matching(matching_id: str) -> str:
-    """``PCI\\VEN_1002&DEV_7550&...`` -> ``1002`` (plain split, no regex)."""
-    head = matching_id.upper().partition("VEN_")[2]
-    return head[:4].lower() if head else ""
-
-
-def _device_id_from_matching(matching_id: str) -> str:
-    head = matching_id.upper().partition("DEV_")[2]
-    return head[:4].lower() if head else ""
-
-
-def _vram_from_registry(value) -> float:
-    """``HardwareInformation.qwMemorySize`` is a QWORD on current drivers and a
-    little-endian byte blob on older ones."""
-    try:
-        if isinstance(value, (bytes, bytearray)):
-            value = int.from_bytes(bytes(value), "little")
-        return round(int(value) / _GB, 1)
-    except (TypeError, ValueError):
-        return 0.0
-
-
-def _read_windows(winreg, *, require_complete: bool = False) -> tuple[HostGPU, ...]:
-    """Retain public inventory hooks while delegating registry enumeration."""
-    from .gpu_inventory_windows import read_windows
-    return read_windows(winreg, api=sys.modules[__name__], require_complete=require_complete)
 
 
 def _read_text(path: str) -> str:
@@ -127,23 +87,17 @@ def _read_linux(drm_root: str = _LINUX_DRM) -> tuple[HostGPU, ...]:
 
 
 @functools.lru_cache(maxsize=1)
-def detect_host_gpus(*, require_complete: bool = False) -> tuple[HostGPU, ...]:
-    """Enumerate PCI GPUs; strict provisioning propagates registry failures.
+def detect_host_gpus() -> tuple[HostGPU, ...]:
+    """Enumerate PCI GPUs.
 
     ``OMNIVOICE_DISABLE_GPU_INVENTORY=1`` returns ``()`` - the test suite sets it
     so a developer's own GPUs never change what a routing test resolves."""
     if os.environ.get("OMNIVOICE_DISABLE_GPU_INVENTORY", "").strip() in ("1", "true"):
         return ()
     try:
-        if sys.platform == "win32":
-            import winreg  # type: ignore[import-not-found]
-
-            return _read_windows(winreg, require_complete=require_complete)
         if sys.platform.startswith("linux"):
             return _read_linux()
-    except Exception:  # noqa: BLE001 - advisory by default; strict provisioning fails closed
-        if require_complete:
-            raise
+    except Exception:  # noqa: BLE001 - advisory, never raises
         pass
     return ()
 

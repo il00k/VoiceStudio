@@ -1,4 +1,4 @@
-"""Lazy model loading; Windows ROCm inference never imports Torch here."""
+"""Lazy faster-whisper model loading with device and precision fallback."""
 import os
 import sys
 
@@ -24,15 +24,9 @@ def _is_ct_error(message):
 def get_model(configuration=None):
     """Reuse the selected model or load it with verified device and CPU fallback."""
     global _model, _identity, _fallback_reason, _fallback_stage
-    from core.windows_rocm.asr_isolation import worker_device, isolation_required
-
-    configured = configuration is not None
-    name = configuration["model"] if configured else (
+    name = configuration["model"] if configuration is not None else (
         os.environ.get("ASR_MODEL_FW") or os.environ.get("ASR_MODEL_FASTER") or "large-v3")
-    # Preserve the old worker cache/decision outside the affected runtime.
-    safe_runtime = isolation_required()
-    device = worker_device(configuration["device"] if configured else None) if safe_runtime else None
-    identity = (name, device) if safe_runtime else (name,)
+    identity = (name,)
     if _model is not None and _identity == identity:
         return _model
     _model = None
@@ -42,18 +36,14 @@ def get_model(configuration=None):
     loadable, detail = ensure_ctranslate2_loadable()
     if not loadable:
         raise ImportError(f"CTranslate2 is unavailable to faster-whisper: {detail}")
-    from core.windows_rocm.ct2 import prepare_import
-
-    prepare_import()
     from faster_whisper import WhisperModel
 
-    if device is None:
-        try:
-            from core.windows_rocm.ct2 import gpu_device_available
-            device = "cuda" if gpu_device_available() else "cpu"
-        except Exception:
-            print("asr-sidecar: device probe failed — using cpu", file=sys.stderr, flush=True)
-            device = "cpu"
+    try:
+        from core.device_caps import detect_host_caps
+        device = "cuda" if detect_host_caps().family == "cuda" else "cpu"
+    except Exception:
+        print("asr-sidecar: device probe failed — using cpu", file=sys.stderr, flush=True)
+        device = "cpu"
     candidates = None
     if device == "cuda":
         # The parent hides this engine when cuDNN 8 is missing, but an explicit
@@ -69,26 +59,18 @@ def get_model(configuration=None):
             _fallback_reason = "cuDNN 8 is not available"
             _fallback_stage = "model_load"
     candidates = candidates or _ct_candidates(device)
-    while True:
-        last_error = None
-        for compute in candidates:
-            try:
-                _model = WhisperModel(name, device=device, compute_type=compute)
-                _identity = identity
-                return _model
-            except (ValueError, RuntimeError) as error:
-                last_error = error
-                if _is_ct_error(str(error)):
-                    continue
-                if safe_runtime and device == "cuda" and "out of memory" in str(error).lower():
-                    break
-                raise
-        if safe_runtime and device == "cuda" and last_error and "out of memory" in str(last_error).lower():
-            device, candidates = "cpu", _ct_candidates("cpu")
-            _fallback_reason = "GPU memory was exhausted while loading the engine"
-            _fallback_stage = "model_load"
-            continue
-        raise last_error
+    last_error = None
+    for compute in candidates:
+        try:
+            _model = WhisperModel(name, device=device, compute_type=compute)
+            _identity = identity
+            return _model
+        except (ValueError, RuntimeError) as error:
+            last_error = error
+            if _is_ct_error(str(error)):
+                continue
+            raise
+    raise last_error
 
 
 def execution_evidence():

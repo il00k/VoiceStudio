@@ -64,5 +64,3 @@ The production web build below uses illustrative requests from the browser test
 fixture, rather than real request content.
 
 ![API Activity desktop layout](media/api-activity/desktop.png)
-
-[Narrow-screen layout](media/api-activity/mobile.png)

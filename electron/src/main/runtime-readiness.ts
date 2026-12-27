@@ -8,33 +8,25 @@ import {
   runtimePython,
   runtimeStampAccepted,
 } from './runtime-project';
-import {
-  windowsRocmDecidedNotReady,
-  withWindowsRocmReadinessDecision,
-} from './runtime-windows-rocm';
 
 /**
- * Share only the native result just proven for this read-only decision.
- *
  * `onFailure` receives why the project is not usable, so a rebuild (or a
  * rebuild that did not help) is logged with its reason instead of a bare
  * "missing".
  */
-export function runtimeProjectReady(
+export async function runtimeProjectReady(
   bundle: string,
   project: string,
   onFailure?: (reason: string) => void,
 ): Promise<boolean> {
-  return withWindowsRocmReadinessDecision(async () => {
-    if (!(await runtimeReady(bundle, project)) && !(await runtimeCompatible(bundle, project))) {
-      if (onFailure) onFailure(await structuralReason(bundle, project));
-      return false;
-    }
-    if (!onFailure) return runtimeDependenciesReady(project);
-    return runtimeDependenciesReady(project, (detail) =>
-      onFailure(`its packages do not import: ${detail}`),
-    );
-  });
+  if (!(await runtimeReady(bundle, project)) && !(await runtimeCompatible(bundle, project))) {
+    if (onFailure) onFailure(await structuralReason(bundle, project));
+    return false;
+  }
+  if (!onFailure) return runtimeDependenciesReady(project);
+  return runtimeDependenciesReady(project, (detail) =>
+    onFailure(`its packages do not import: ${detail}`),
+  );
 }
 
 /**
@@ -64,8 +56,6 @@ async function structuralReason(bundle: string, project: string): Promise<string
   if (config) return config;
   if (await runtimeInstallInterrupted(project).catch(() => false))
     return 'an earlier install did not finish';
-  // Reuses this decision's native result; it never starts another probe.
-  if (await windowsRocmDecidedNotReady(project)) return 'its Windows ROCm verification failed';
   if ((await runtimeStampAccepted(bundle, project)) === false)
     return 'it was installed for a different VoiceStudio version or device build';
   return 'its install record was not accepted by this VoiceStudio build';

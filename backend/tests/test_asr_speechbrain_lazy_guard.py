@@ -90,7 +90,7 @@ import inspect, sys
 sys.path.insert(0, {backend!r})
 if {loaded_first}:
     import speechbrain.utils.importutils
-from core.windows_rocm.pipelines import prepare_audio_imports
+from core.audio_imports import prepare_audio_imports
 prepare_audio_imports()
 from speechbrain.utils import importutils
 sys.modules["omnivoice_bogus"] = importutils.LazyModule("omnivoice_bogus", "omnivoice_bogus_target", None)

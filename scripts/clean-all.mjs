@@ -109,8 +109,6 @@ export function planCleanup({ root = ROOT, home = homedir(), platform = process.
         GENERATED.has(entry.name) || /^\.venv[-.]/.test(entry.name) ||
         (directory === root && (ROOT_DATA.has(entry.name) || /^\.(cache|tmp)-/.test(entry.name))) ||
         (rel.startsWith('native/') && /^target(?:$|[-.])/.test(entry.name)) ||
-        (rel.startsWith('mobile/ios/') && /^\.build-/.test(entry.name)) ||
-        rel === 'mobile/ios/VoiceStudio/VoiceStudio.xcodeproj' ||
         (directory === join(root, 'electron') && /^(out|release|\.tmp.*)$/.test(entry.name)) ||
         (entry.isDirectory() && existsSync(join(path, 'pyvenv.cfg')))
       );

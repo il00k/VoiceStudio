@@ -5,8 +5,8 @@ Use the [open issues](https://github.com/debpalash/VoiceStudio/issues) and
 [open pull requests](https://github.com/debpalash/VoiceStudio/pulls) for current
 scope, decisions, dependencies and implementation status.
 
-For what the app supports today, see the [feature catalog](feature-catalog.md),
-[Electron parity tracker](../electron/PARITY.md) and [mobile guide](mobile.md).
+For what the app supports today, see the [feature catalog](feature-catalog.md) and
+[Electron parity tracker](../electron/PARITY.md).
 [Design references](specs/README.md) provide context for specific proposals;
 they do not replace current implementation or issue status.
 

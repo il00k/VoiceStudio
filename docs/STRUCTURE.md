@@ -61,10 +61,10 @@ VoiceStudio/
 │   ├── src/shared/              modules shared by the desktop and browser builds (api/, store/,
 │   │                            utils/) — not a runnable app
 │   ├── tests/                   packaged-app, installer and workflow smoke tests
-│   ├── build/                   packaging inputs: icons, entitlements, Info.plist
+│   ├── build/                   packaging inputs: icons
 │   ├── scripts/                 dev launcher, AppImage update-info embedding
 │   ├── vite.web.config.ts       browser build (`bun run build:web`) → frontend/dist/
-│   └── electron-builder.config.mjs   installers: DMG/zip, NSIS, AppImage + deb
+│   └── electron-builder.config.mjs   Linux packages: AppImage + deb
 │
 ├── native/desktop-bridge/       ⟵ Rust helper used by Electron
 │
@@ -87,35 +87,30 @@ VoiceStudio/
 │   ├── probe/ / fixtures/       diagnostic probes and reusable inputs
 │   └── frontend/                retained node:test suite for utilities and developer tooling
 │
-├── scripts/                     ⟵ development, packaging and release commands (sh, Python, mjs)
-│   ├── install.sh / install.ps1 installers delivered from voicestudio.sh/install
+├── scripts/                     ⟵ development and packaging commands (sh, Python, mjs)
+│   ├── install.sh               shell installer, also served from voicestudio.sh/install
 │   ├── dev-backend.mjs          supervisor behind `bun run dev:api`
 │   ├── setup.py                 platform finishing step for `bun run setup:api`, including ROCm opt-in
 │   ├── prune-runtime-node-modules.mjs   Nix build: keeps only the main process's runtime deps
 │   ├── electron-smoke-test.mjs  packaged-launch probe invoked by `bun run smoke-test`
-│   ├── prepare_electron_release.py, check_electron_release_assets.py   artifact verification
 │   ├── check-docs-drift.py      checks docs-drift.yml against authoritative docs/features.yaml
 │   └── build-omnivoice-tts.sh   produces the sidecars stored under bin/
 │
-├── bin/                         ⟵ one precompiled omnivoice-tts sidecar for each supported platform
+├── bin/                         ⟵ placeholder path for the Linux omnivoice-tts sidecar
 ├── .agents/skills/              ⟵ real-file canonical skills whose revisions are locked in skills-lock.json
 ├── skills/                      ⟵ distributable voicestudio and voicestudio-maintainer skill packages
 │
-├── deploy/                      ⟵ container delivery plus the hosted installer worker
-│   ├── Dockerfile               CUDA baseline; BASE_IMAGE and GPU_FLAVOR let CI build ROCm too
-│   ├── docker-compose.yml       local one-command stack
+├── deploy/                      ⟵ container delivery
+│   ├── Dockerfile               CUDA baseline; BASE_IMAGE and GPU_FLAVOR select the CPU or ROCm flavor
+│   ├── docker-compose.yml       cpu, gpu and rocm profiles that build from this checkout
 │   ├── torch-constraints.txt    image-specific torch-family lock
 │   ├── security-constraints.txt security floors for the Docker and Colab installs
-│   ├── security_floors.py       raises and checks installed packages against those floors
-│   ├── dockerhub-overview.md    release-synchronised Docker Hub description
-│   └── install-worker/          Cloudflare worker serving voicestudio.sh/install; embeds both installers
-│                                from scripts/ (see docs/install/script.md)
+│   └── security_floors.py       raises and checks installed packages against those floors
 │
 ├── docs/                        ⟵ engineering references, product imagery and brand material
 │   ├── README.md                current documentation index and maintenance policy
 │   ├── STRUCTURE.md             this map
 │   ├── ROADMAP.md               links to the live roadmap and issue trackers
-│   ├── RELEASING.md             complete multi-channel shipping checklist
 │   ├── features.yaml            source inventory consumed by docs-drift.yml
 │   ├── adr/                     durable architectural decisions
 │   ├── agents/                  tracker, triage-role and domain instructions for agents
@@ -130,7 +125,7 @@ VoiceStudio/
 ├── omnivoice_data/              ⟵ Docker bind-mount target (gitignored)
 │                                   DB + HF cache live here when running via compose
 │
-├── .github/workflows/           ⟵ ci, electron-build, electron-release, docker, security,
+├── .github/workflows/           ⟵ ci, electron-build, docker, security, nix,
 │                                   docs-drift, install-smoke, build-omnivoice-tts,
 │                                   cla, commit-identity, cosyvoice-dependencies
 └── .git/
@@ -181,7 +176,7 @@ The single `test` job in `ci.yml` invokes three independent runners. Keeping the
 | Architecture decision records (ADRs) | `docs/adr/` |
 | Agent-facing documentation | `docs/agents/` |
 | Runnable demos and sample data | `examples/` |
-| Runtime data (never committed) | `~/Library/Application Support/OmniVoice/` on Mac |
+| Runtime data (never committed) | `~/.omnivoice/` |
 
 ## What *doesn't* live at the root anymore
 

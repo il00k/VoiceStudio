@@ -143,14 +143,10 @@ def test_faster_whisper_profile_matches_independent_ct2_loader(monkeypatch, fail
     import sys
 
     from core.device_caps import HostCaps
-    from core.windows_rocm import asr_isolation, ct2
     from services import asr_backend
     from services.engine_routing import runtime_compute_profile
 
     selected = []
-    monkeypatch.setattr(asr_isolation, "ensure_isolated", lambda _: False)
-    monkeypatch.setattr(ct2, "prepare_import", lambda: None)
-    monkeypatch.setattr(ct2, "gpu_compatible", lambda: ("cuda", "cpu"))
     monkeypatch.setattr(asr_backend, "_ctranslate2_execstack_ok", lambda: (True, ""))
     monkeypatch.setattr(asr_backend, "_ctranslate2_cuda_ok", lambda: True)
     monkeypatch.setattr(asr_backend, "_local_model_source", lambda _: "owned-installed-model")
@@ -286,7 +282,7 @@ def test_whisperx_rechecks_completed_verdict_before_loading_and_alignment(monkey
     import sys
 
     from core import gpu_self_test
-    from core.windows_rocm import pipelines
+    from core import audio_imports
     from services import asr_backend
 
     selected = {"asr": [], "alignment": []}
@@ -311,9 +307,7 @@ def test_whisperx_rechecks_completed_verdict_before_loading_and_alignment(monkey
     monkeypatch.setattr(asr_backend, "_local_model_source", lambda _: "owned-installed-model")
     monkeypatch.setattr(asr_backend, "_decode_audio_16k_mono", lambda _: [0.0] * 16)
     monkeypatch.setattr(asr_backend, "_ALIGN_CACHE", {})
-    monkeypatch.setattr(pipelines, "whisperx_error", lambda *args: None)
-    monkeypatch.setattr(pipelines, "pipeline_error", lambda *args: None)
-    monkeypatch.setattr(pipelines, "prepare_audio_imports", lambda: None)
+    monkeypatch.setattr(audio_imports, "prepare_audio_imports", lambda: None)
     monkeypatch.setattr(asr_backend.WhisperXBackend, "_degrade_for_vram", lambda self, d, c: (d, c))
     monkeypatch.setattr(asr_backend.WhisperXBackend, "_allow_vad_pickle_globals", lambda self: None)
     monkeypatch.setitem(sys.modules, "whisperx", SimpleNamespace(

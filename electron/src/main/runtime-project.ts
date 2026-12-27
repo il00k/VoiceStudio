@@ -1,7 +1,6 @@
 import {
   nvidiaDriverPresent,
   cudaOnlyPackages,
-  windowsRocmSyncArgs,
   legacyNvidiaCard,
   primeLegacyNvidiaProbe,
 } from '../../scripts/torch-variant.mjs';
@@ -9,19 +8,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 export { nvidiaDriverPresent, cudaOnlyPackages } from '../../scripts/torch-variant.mjs';
 import { inspectRuntimeInterpreter } from './runtime-interpreter';
 import { RuntimeLaunchRefusedError, runtimeLaunchRefusal } from './runtime-launch-refusal';
-import { WINDOWS_ROCM_IMPORT_TIMEOUT_MS } from './runtime-probe';
 import { RUNTIME_IMPORT_PROBE, lastImportAttempted } from './runtime-import-probe';
 export { RUNTIME_IMPORT_PROBE, lastImportAttempted } from './runtime-import-probe';
-import {
-  windowsRocmSelected,
-  windowsRocmStamp,
-  windowsRocmReady,
-  windowsRocmRecipeMatches,
-  WINDOWS_ROCM_IMPORT_PREFIX,
-  WINDOWS_ROCM_MODULE,
-  RUNTIME_TORCH_MARKER,
-  WINDOWS_ROCM_PYTHON_REQUEST,
-} from './runtime-windows-rocm';
 import { clearCtranslate2ExecutableStack } from '../../scripts/native-compat.mjs';
 export { clearCtranslate2ExecutableStack } from '../../scripts/native-compat.mjs';
 import { downloadProxyEnv } from './proxy-env';
@@ -100,8 +88,6 @@ const SOURCES = [
   'pyproject.toml',
   'uv.lock',
   'vendor/wheels',
-  'scripts/windows-rocm-recipe.json',
-  'scripts/smoke_windows_rocm.py',
   'README.md',
   'LICENSE',
 ];
@@ -587,7 +573,6 @@ export function resolveTorchVariant(
   legacyNvidia: () => boolean = () => legacyNvidiaCard().legacy,
 ): TorchChoice {
   const raw = env.OMNIVOICE_TORCH_VARIANT?.trim().toLowerCase() ?? '';
-  windowsRocmSelected(raw, platform, arch);
   if (raw === 'rocm' && rocmTorchApplies(platform)) return { variant: 'rocm', explicit: true };
   if (raw === 'cuda' || raw === 'default') return { variant: 'default', explicit: true };
   if (raw === 'cpu') {
@@ -618,12 +603,7 @@ export async function runtimeDownloadHosts(
 ): Promise<Map<string, string>> {
   const lock = await readFile(join(bundle, 'uv.lock'), 'utf8');
   const rocm = resolveTorchVariant(process.env, platform, arch).variant === 'rocm';
-  // Windows selects one of two AMD sources after inspecting the GPU; both
-  // are possible here because the setup progress map is built before that probe.
-  const rocmHost =
-    platform === 'win32'
-      ? 'repo.radeon.com / stable.repo.amd.com'
-      : new URL(process.env.OMNIVOICE_TORCH_INDEX || ROCM_TORCH_INDEX).host;
+  const rocmHost = new URL(process.env.OMNIVOICE_TORCH_INDEX || ROCM_TORCH_INDEX).host;
   const hosts = setupDownloadHosts(lock, {
     pytorchIndex: cpuTorchApplies(platform, arch),
     overrides: rocm
@@ -647,7 +627,6 @@ export function managedPythonRequest(
   platform: NodeJS.Platform = process.platform,
   arch: string = process.arch,
 ): string {
-  if (windowsRocmSelected(undefined, platform, arch)) return WINDOWS_ROCM_PYTHON_REQUEST;
   return platform === 'win32' && arch === 'arm64' ? WIN_ARM64_PYTHON_REQUEST : '3.11';
 }
 
@@ -660,7 +639,6 @@ async function dependencyStamp(
   if (variant === 'rocm') hash.update(':torch=rocm');
   if (variant === 'cpu') hash.update(':torch=cpu');
   if (variant === 'cu126') hash.update(':torch=cu126');
-  if (windowsRocmSelected(variant)) hash.update(await windowsRocmStamp(bundle));
   for (const file of ['pyproject.toml', 'uv.lock']) hash.update(await readFile(join(bundle, file)));
   return hash.digest('hex');
 }
@@ -879,6 +857,8 @@ function cudnn8DownloadDir(project: string): string {
 const TORCH_OVERLAY_MARKER = '.runtime-torch-overlay';
 export const RUNTIME_INSTALLING_MARKER = '.runtime-installing';
 export const RUNTIME_READY_MARKER = '.runtime-ready';
+/** Records which torch build the last successful install produced. */
+export const RUNTIME_TORCH_MARKER = '.runtime-torch';
 
 /**
  * What the install marker says about the project.
@@ -969,16 +949,6 @@ export async function runtimeDependenciesReady(
   project: string,
   onFailure?: (detail: string) => void,
 ): Promise<boolean> {
-  let windowsRocm: boolean;
-  try {
-    windowsRocm = windowsRocmSelected();
-  } catch (error) {
-    // ROCm requested on a host that cannot run it (Windows ARM64): not ready,
-    // with the reason, instead of a rejected readiness check.
-    onFailure?.(error instanceof Error ? error.message : String(error));
-    return false;
-  }
-  if (windowsRocm && !(await windowsRocmReady(project, onFailure))) return false;
   const env: NodeJS.ProcessEnv = { ...process.env };
   delete env.PYTHONHOME;
   delete env.PYTHONPATH;
@@ -993,7 +963,7 @@ export async function runtimeDependenciesReady(
         reject(refusal);
         return;
       }
-      const ready = !error || (!windowsRocm && probeTimedOut(error));
+      const ready = !error || probeTimedOut(error);
       if (!ready) {
         const module = lastImportAttempted(stdout);
         const detail = probeFailureDetail(error, stderr);
@@ -1004,7 +974,7 @@ export async function runtimeDependenciesReady(
     try {
       execFile(
         python,
-        ['-c', (windowsRocm ? WINDOWS_ROCM_IMPORT_PREFIX : '') + RUNTIME_IMPORT_PROBE],
+        ['-c', RUNTIME_IMPORT_PROBE],
         {
           cwd: project,
           windowsHide: true,
@@ -1258,9 +1228,7 @@ export async function runtimeReady(bundle: string, project: string): Promise<boo
       (await stat(join(project, '.venv', 'pyvenv.cfg'))).isFile() &&
       (await acceptedStamps(bundle)).includes(
         await readFile(join(project, RUNTIME_READY_MARKER), 'utf8'),
-      ) &&
-      (!windowsRocmSelected() ||
-        ((await windowsRocmRecipeMatches(bundle, project)) && (await windowsRocmReady(project))))
+      )
     );
   } catch (error) {
     if (error instanceof RuntimeLaunchRefusedError) throw error;
@@ -1312,9 +1280,7 @@ export async function runtimeCompatible(bundle: string, project: string): Promis
             choice.variant !== 'cu126' && (!choice.explicit || choice.variant === 'default'))(
             resolveTorchVariant(),
           )
-        : (await acceptedStamps(bundle)).includes(marker)) &&
-      (!windowsRocmSelected() ||
-        ((await windowsRocmRecipeMatches(bundle, project)) && (await windowsRocmReady(project))))
+        : (await acceptedStamps(bundle)).includes(marker))
     );
   } catch (error) {
     if (error instanceof RuntimeLaunchRefusedError) throw error;
@@ -2168,7 +2134,6 @@ export async function installRuntime(
   // Drop them before measuring free space, or they can block the retry that would free it.
   await pruneInterruptedUvDownloads(runtimeUvCache(project));
   const torch = resolveTorchVariant();
-  const windowsRocm = windowsRocmSelected(torch.variant);
   const requiredBytes = runtimeRequiredGib(process.platform, torch.variant) * 1024 ** 3;
   const lacksSpace = async () => {
     const disk = await statfs(project);
@@ -2292,7 +2257,6 @@ export async function installRuntime(
         project,
         run,
         signal,
-        windowsRocm,
         managedPythonRequest() === WIN_ARM64_PYTHON_REQUEST,
         RUNTIME_IMPORT_PROBE,
         RUNTIME_NATIVE_IMPORT_PROBE,
@@ -2380,24 +2344,22 @@ export async function installRuntime(
   // The lock resolves torch to the CUDA build (and, on Linux, ~3 GB of nvidia-*
   // runtime wheels) for every Linux/Windows x64 host. CPU and Linux ROCm lay
   // down their own torch wheels after syncing the remaining locked dependencies.
-  const skipArgs = windowsRocm
-    ? windowsRocmSyncArgs(await readFile(join(project, 'uv.lock'), 'utf8'))
-    : overlayTorch
-      ? [
-          // Exact sync uninstalls every skipped package, so each Resume or
-          // Repair would remove the matching CPU/ROCm overlay (#3475). A
-          // switch from CUDA must still remove its multi-GB runtime wheels.
-          ...(keepTorchOverlay || legacyCuda ? ['--inexact'] : []),
-          ...[...torchPackages, ...cudaPackages].flatMap((name) => ['--no-install-package', name]),
-        ]
-      : [];
+  const skipArgs = overlayTorch
+    ? [
+        // Exact sync uninstalls every skipped package, so each Resume or
+        // Repair would remove the matching CPU/ROCm overlay (#3475). A
+        // switch from CUDA must still remove its multi-GB runtime wheels.
+        ...(keepTorchOverlay || legacyCuda ? ['--inexact'] : []),
+        ...[...torchPackages, ...cudaPackages].flatMap((name) => ['--no-install-package', name]),
+      ]
+    : [];
   const syncArgs = ['sync', '--frozen', '--no-dev', ...pythonArgs, ...repairArgs, ...skipArgs];
   const mirror =
     region === 'auto'
       ? await autoPypiMirror(project, signal, downloads)
       : pypiFilesMirror(downloadRegion);
   const usesPytorchServer =
-    cpuTorchApplies(process.platform, process.arch) && !windowsRocm && !linuxRocm;
+    cpuTorchApplies(process.platform, process.arch) && !linuxRocm;
   const torchMirror =
     region !== 'auto'
       ? pytorchFilesMirror(downloadRegion)
@@ -2560,12 +2522,7 @@ export async function installRuntime(
       );
     }
   }
-  if (windowsRocm) {
-    await retryDownload(() =>
-      run(runtimePython(project), ['-m', WINDOWS_ROCM_MODULE, '--uv', uv], project, env),
-    );
-    signal.throwIfAborted();
-  } else if (torch.variant === 'rocm') {
+  if (torch.variant === 'rocm') {
     await retryDownload(() =>
       torchOverlay(rocmTorchInstallArgs(process.env.OMNIVOICE_TORCH_INDEX || ROCM_TORCH_INDEX)),
     );
@@ -2587,47 +2544,36 @@ export async function installRuntime(
   // startup on a non-UTF-8 Windows code page (#1783).
   await asciiSafePthFiles(join(project, '.venv')).catch(() => []);
   phase('verifying');
-  if (windowsRocm) {
-    await run(
-      runtimePython(project),
-      ['-c', WINDOWS_ROCM_IMPORT_PREFIX + RUNTIME_IMPORT_PROBE],
-      project,
-      env,
-      { timeoutMs: WINDOWS_ROCM_IMPORT_TIMEOUT_MS },
-    );
-    await run(runtimePython(project), ['-m', WINDOWS_ROCM_MODULE, '--verify-only'], project, env);
-  } else {
-    try {
-      await run(runtimePython(project), ['-c', RUNTIME_IMPORT_PROBE], project);
-    } catch (error) {
-      // A fresh install on a Windows system without the Visual C++ runtime
-      // cannot verify either, and no wheel can supply the missing file (#3058).
-      const diagnosis = await diagnoseNativeRuntime(project, run);
-      if (diagnosis.missingSystemLibraries.length) {
-        throw missingSystemLibraryError(diagnosis.missingSystemLibraries);
-      }
-      // An outdated system Visual C++ runtime crashes newer C++ wheels such as
-      // sentencepiece 0.2.2 with an access violation; say so and how to fix it (#3293).
-      throw outdatedSystemLibraryError(error, diagnosis) ?? importFailure(error);
+  try {
+    await run(runtimePython(project), ['-c', RUNTIME_IMPORT_PROBE], project);
+  } catch (error) {
+    // A fresh install on a Windows system without the Visual C++ runtime
+    // cannot verify either, and no wheel can supply the missing file (#3058).
+    const diagnosis = await diagnoseNativeRuntime(project, run);
+    if (diagnosis.missingSystemLibraries.length) {
+      throw missingSystemLibraryError(diagnosis.missingSystemLibraries);
     }
-    if (torch.variant === 'rocm') {
-      // With an untagged OMNIVOICE_TORCH_INDEX mirror the bare pins can resolve
-      // to ordinary wheels; never mark such a runtime ROCm-ready.
-      try {
-        await run(runtimePython(project), ['-c', ROCM_TORCH_PROBE], project);
-      } catch {
-        // A failed HIP probe invalidates both the new overlay and any
-        // earlier successful ROCm check for this same environment.
-        await rm(join(project, RUNTIME_TORCH_MARKER), { force: true });
-        await rm(join(project, TORCH_OVERLAY_MARKER), { force: true });
-        throw new Error(ROCM_TORCH_PROBE_FAILURE);
-      }
+    // An outdated system Visual C++ runtime crashes newer C++ wheels such as
+    // sentencepiece 0.2.2 with an access violation; say so and how to fix it (#3293).
+    throw outdatedSystemLibraryError(error, diagnosis) ?? importFailure(error);
+  }
+  if (torch.variant === 'rocm') {
+    // With an untagged OMNIVOICE_TORCH_INDEX mirror the bare pins can resolve
+    // to ordinary wheels; never mark such a runtime ROCm-ready.
+    try {
+      await run(runtimePython(project), ['-c', ROCM_TORCH_PROBE], project);
+    } catch {
+      // A failed HIP probe invalidates both the new overlay and any
+      // earlier successful ROCm check for this same environment.
+      await rm(join(project, RUNTIME_TORCH_MARKER), { force: true });
+      await rm(join(project, TORCH_OVERLAY_MARKER), { force: true });
+      throw new Error(ROCM_TORCH_PROBE_FAILURE);
     }
   }
   signal.throwIfAborted();
   await writeFile(
     join(project, RUNTIME_TORCH_MARKER),
-    windowsRocm ? 'windows-rocm' : legacyFallback ? 'cpu' : torch.variant,
+    legacyFallback ? 'cpu' : torch.variant,
   );
   // The ready marker is written last and is authoritative: it supersedes the
   // install marker even if removing that marker below fails (#3475).

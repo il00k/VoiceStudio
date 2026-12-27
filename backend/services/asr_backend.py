@@ -842,11 +842,8 @@ def load_align_model(language_code: str, device: str):
     language — WhisperX bundles them for ~20 major languages only — or it
     cannot be loaded on ``device``. The caller then keeps Whisper's own
     (looser) word timestamps, after trying any fallback device."""
-    from core.windows_rocm.pipelines import pipeline_error, prepare_audio_imports
+    from core.audio_imports import prepare_audio_imports
 
-    if reason := pipeline_error(device):
-        logger.info("%s Keeping native word timestamps.", reason)
-        return None
     key = (language_code, device)
     # One read and a local result: release_align_models() may clear the cache
     # from another thread at any point, so a second lookup could miss (#4585).
@@ -964,10 +961,8 @@ def forced_align(segments: list, audio, language_code: str, device: str | None =
             continue
         model_a, metadata = align
         try:
-            from core.windows_rocm.pipelines import pipeline_error, prepare_audio_imports
+            from core.audio_imports import prepare_audio_imports
 
-            if pipeline_error(dev):
-                return segments
             prepare_audio_imports()
             result = _whisperx_align(
                 segments, model_a, metadata, audio, dev, return_char_alignments=False,
@@ -988,8 +983,6 @@ def forced_align(segments: list, audio, language_code: str, device: str | None =
 class WhisperXBackend(ASRBackend):
     id = "whisperx"
     display_name = "WhisperX (faster-whisper + wav2vec2 forced alignment)"
-    # Windows HIP heavy pipelines remain gated pending MIOpen validation.
-    # CPU execution remains available independently of basic HIP CT2 support.
     gpu_compat = ("cuda", "cpu")
     gpu_self_test_policy = "fallback"  # _pick_device always honors failure_warning()
 
@@ -1002,8 +995,7 @@ class WhisperXBackend(ASRBackend):
     def _pick_device() -> tuple[str, str]:
         # CUDA fp16 when available; otherwise CPU int8 (fastest CPU path,
         # negligible WER regression vs fp32 for whisper-large-v3).
-        # The shared selector admits only CUDA or verified Windows HIP CT2.
-        # WhisperX's additional MIOpen gate runs before loading/cached use.
+        # The shared selector admits only CUDA for CT2.
         from core.gpu_self_test import failure_warning
 
         if _ctranslate2_cuda_ok() and not failure_warning():
@@ -1082,17 +1074,15 @@ class WhisperXBackend(ASRBackend):
     @classmethod
     def is_available(cls) -> tuple[bool, str]:
         """Report WhisperX import and native-library readiness without raising."""
-        from core.windows_rocm.pipelines import whisperx_error as pipeline_error, prepare_audio_imports
+        from core.audio_imports import prepare_audio_imports
 
-        if reason := pipeline_error():
-            return False, reason
         ok, detail = _ctranslate2_execstack_ok()
         if not ok:
             return False, f"whisperx cannot load CTranslate2: {detail}"
         try:
             prepare_audio_imports()
             import_probe.ensure_importable(
-                "whisperx", prepare="core.windows_rocm.pipelines:prepare_audio_imports"
+                "whisperx", prepare="core.audio_imports:prepare_audio_imports"
             )
         except ImportError as e:
             return False, f"whisperx not installed: {e}"
@@ -1114,10 +1104,8 @@ class WhisperXBackend(ASRBackend):
 
     def _ensure_asr(self):
         """Lazily load WhisperX after compatibility checks and available-VRAM selection."""
-        from core.windows_rocm.pipelines import PipelineCompatibilityError, whisperx_error as pipeline_error, prepare_audio_imports
+        from core.audio_imports import prepare_audio_imports
 
-        if reason := pipeline_error(self._device):
-            raise PipelineCompatibilityError(reason)
         if self._asr is not None:
             return
         # Construction can precede completion of the background GPU test.
@@ -1305,7 +1293,7 @@ class WhisperXBackend(ASRBackend):
         # the `Model` / `Task` / `Dataset` classes from the same modules
         # do real work in `__init__` and stay off the allowlist.
         try:
-            from core.windows_rocm.pipelines import prepare_audio_imports
+            from core.audio_imports import prepare_audio_imports
 
             prepare_audio_imports()
             from pyannote.audio.core.model import Introspection, Output
@@ -1507,21 +1495,7 @@ class WhisperXBackend(ASRBackend):
 class FasterWhisperBackend(ASRBackend):
     id = "faster-whisper"
     display_name = "Faster-Whisper (CTranslate2 — Linux/Windows/macOS)"
-    # ROCm is admitted dynamically only for the checked Windows HIP binary.
     gpu_compat = ("cuda", "cpu")
-
-    @classmethod
-    def runtime_runs_out_of_process(cls):
-        """Report automatic Windows ROCm inference containment."""
-        from core.windows_rocm.asr_isolation import isolation_required
-
-        return isolation_required()
-
-    @classmethod
-    def runtime_gpu_compat(cls):
-        from core.windows_rocm.ct2 import gpu_compatible
-
-        return gpu_compatible()
 
     def __init__(self, model_name: str | None = None):
         # Defaulting to the CTranslate2-converted large-v3 repo. Matches
@@ -1538,25 +1512,12 @@ class FasterWhisperBackend(ASRBackend):
 
     @classmethod
     def is_available(cls) -> tuple[bool, str]:
-        """Report isolated or in-process faster-whisper readiness without raising."""
-        from core.windows_rocm.asr_isolation import availability_status as isolated_status
-
-        if (status := isolated_status()) is not None:
-            return status
-        from core.windows_rocm.ct2 import availability_status
-
-        if (status := availability_status()) is not None:
-            return status
+        """Report faster-whisper readiness without raising."""
         ok, detail = _ctranslate2_execstack_ok()
         if not ok:
             return False, f"faster-whisper cannot load CTranslate2: {detail}"
         try:
-            from core.windows_rocm.ct2 import prepare_import
-
-            prepare_import()
-            import_probe.ensure_importable(
-                "faster_whisper", prepare="core.windows_rocm.ct2:prepare_import"
-            )
+            import_probe.ensure_importable("faster_whisper")
         except ImportError as e:
             return False, f"faster-whisper not installed: {e}"
         except Exception as e:  # noqa: BLE001
@@ -1567,27 +1528,20 @@ class FasterWhisperBackend(ASRBackend):
         return _ctranslate2_cudnn_ok()
 
     def _ensure_model(self):
-        """Lazily initialize isolated or local faster-whisper with device fallback."""
-        from core.windows_rocm.asr_isolation import ensure_isolated
-
-        if ensure_isolated(self):
-            return
+        """Lazily initialize faster-whisper with device fallback."""
         if self._model is not None:
             return
         ok, detail = _ctranslate2_execstack_ok()
         if not ok:
             raise ImportError(f"faster-whisper cannot load CTranslate2: {detail}")
-        from core.windows_rocm.ct2 import prepare_import
-
-        prepare_import()
         from faster_whisper import WhisperModel
         # Device / compute-type auto-pick:
         #   - CUDA present → GPU fp16
         #   - Apple Silicon / CPU → CPU int8 (fastest on CPU, negligible
         #     WER regression vs fp32 for whisper-large-v3)
         device, compute_type = "cpu", "int8"
-        # Torch's cuda namespace also represents HIP; the shared gate verifies
-        # the exact Windows CT2 binary before admitting that family (#1529).
+        # Torch's cuda namespace also represents HIP; the shared gate keeps a HIP
+        # GPU away from stock NVIDIA CT2 (#1529).
         if _ctranslate2_cuda_ok():
             device, compute_type = "cuda", "float16"
         logger.info(
@@ -1679,12 +1633,6 @@ class FasterWhisperBackend(ASRBackend):
                    task: str = "transcribe") -> dict:
         """Transcribe through the active worker or local model and normalize segments."""
         self._ensure_model()
-        if getattr(self, "_rocm_asr_proxy", None) is not None:
-            from core.windows_rocm.asr_isolation import transcribe_isolated
-
-            return transcribe_isolated(
-                self, audio_path, word_timestamps=word_timestamps, language=language,
-                initial_prompt=initial_prompt, temperature=temperature, task=task)
         logger.info(
             "faster-whisper transcribing %s (word_timestamps=%s)",
             audio_path, word_timestamps,
@@ -1796,11 +1744,7 @@ class FasterWhisperBackend(ASRBackend):
         # never assigns — so the actual model in self._model was never freed and
         # a warm faster-whisper stayed resident for the life of the process.
         # Clear the real handle so the model is released.
-        """Release the isolated worker or local model and reclaim cached GPU memory."""
-        from core.windows_rocm.asr_isolation import unload_isolated
-
-        if unload_isolated(self):
-            return
+        """Release the local model and reclaim cached GPU memory."""
         model, self._model = getattr(self, "_model", None), None
         # The batched wrapper and its cache key both reference the model; drop
         # them too or the CUDA weights outlive the unload.
@@ -1818,14 +1762,6 @@ class FasterWhisperBackend(ASRBackend):
                 torch.cuda.empty_cache()
         except Exception:
             pass
-
-    def execution_evidence_loaded(self) -> bool:
-        """Check the live delegate when this instance uses isolated inference."""
-        from core.windows_rocm.asr_isolation import isolation_required, evidence_loaded
-
-        if isolation_required() or getattr(self, "_rocm_asr_proxy", None) is not None:
-            return evidence_loaded(self)
-        return super().execution_evidence_loaded()
 
 
 # ── MLX Whisper (Apple Silicon optional) ────────────────────────────────────
@@ -1970,13 +1906,6 @@ class PyTorchWhisperBackend(ASRBackend):
     # torch answers torch.cuda, so get_best_device() hands it the AMD GPU;
     # _auto_detect already prefers this engine on ROCm hosts.
     gpu_compat = ("cuda", "rocm", "mps", "cpu")
-
-    @classmethod
-    def runtime_gpu_compat(cls):
-        """Include only the qualified opt-in Windows HIP runtime in GPU claims."""
-        from core.windows_rocm.torch_asr import gpu_compatible
-
-        return gpu_compatible(cls.gpu_compat)
 
     def __init__(self, asr_pipe=None, model_name: str | None = None):
         # Reuses the `_asr_pipe` attached to the TTS model when available.
@@ -3696,8 +3625,7 @@ def list_backends() -> list[dict]:
             _LAST_ERRORS.pop(bid, None)
         else:
             _LAST_ERRORS[bid] = scrub_text(msg)
-        implicit_isolation = bool(getattr(cls, "runtime_runs_out_of_process", lambda: False)())
-        isolation = "subprocess" if getattr(cls, "_is_subprocess_isolated", False) or implicit_isolation else "in-process"
+        isolation = "subprocess" if getattr(cls, "_is_subprocess_isolated", False) else "in-process"
         routing = runtime_compute_profile(cls, caps)
         gpu_compat = routing["gpu_compat"]
         routing["routing_reason"] = scrub_text(routing["routing_reason"]) if routing["routing_reason"] else None
@@ -3706,7 +3634,7 @@ def list_backends() -> list[dict]:
         # cannot leave ghost GPU/provider evidence in diagnostics.
         instance = (
             _ISOLATED_INSTANCES.get(bid)
-            if isolation == "subprocess" and not implicit_isolation
+            if isolation == "subprocess"
             else _RUNTIME_INSTANCES.get(bid)
         )
         execution_evidence = execution_snapshot(
@@ -3816,9 +3744,8 @@ def _gpu_probe_skipped() -> bool:
 def _ctranslate2_cuda_ok() -> bool:
     """Whether CTranslate2 (whisperx / faster-whisper) may use ``"cuda"``.
 
-    Stock NVIDIA CT2 must never receive a HIP GPU (#1529). Only the pinned,
-    locally verified Windows HIP binary extends the existing CUDA behavior;
-    Linux HIP keeps its prior CPU CT2/PyTorch-ASR behavior.
+    Stock NVIDIA CT2 must never receive a HIP GPU (#1529): HIP hosts keep
+    the CPU CT2/PyTorch-ASR behavior.
 
     Also honors the user compute-device override (Settings → Performance /
     ``OMNIVOICE_DEVICE``): a host pinned to cpu (or any non-cuda family)
@@ -3828,12 +3755,7 @@ def _ctranslate2_cuda_ok() -> bool:
     try:
         from core.device_caps import detect_host_caps
 
-        family = detect_host_caps().family
-        if family == "rocm":
-            from core.windows_rocm.ct2 import hip_ct2_available
-
-            return hip_ct2_available()
-        if family != "cuda":
+        if detect_host_caps().family != "cuda":
             return False
     except Exception:  # noqa: BLE001 — fail SAFE, not fast
         # Without a working probe we can't know whether an override or a
@@ -3882,10 +3804,6 @@ def _auto_detect() -> str:
     """
     if _mps_available() and _probe_available(MLXWhisperBackend):
         return "mlx-whisper"
-    from core.windows_rocm.ct2 import windows_hip_installed
-
-    if windows_hip_installed() and _ctranslate2_cuda_ok() and _probe_available(FasterWhisperBackend):
-        return "faster-whisper"
     # Generic/Linux HIP still cannot use stock NVIDIA CT2 (#1529).
     # pytorch-whisper is a pure transformers pipeline riding torch itself,
     # so it genuinely uses the HIP GPU there.
@@ -4194,11 +4112,8 @@ def load_active_asr_backend(
             # cannot work in this process, but siblings with independent
             # import chains can. Record it either way so Model Catalogue
             # reports the truth (unavailable + why + how to repair).
-            from core.windows_rocm.pipelines import PipelineCompatibilityError
-
-            reason = str(e) if isinstance(e, PipelineCompatibilityError) else _deep_import_reason(type(backend), e)
-            if not isinstance(e, PipelineCompatibilityError):
-                _DEEP_IMPORT_BROKEN[bid] = scrub_text(reason)
+            reason = _deep_import_reason(type(backend), e)
+            _DEEP_IMPORT_BROKEN[bid] = scrub_text(reason)
             _LAST_ERRORS[bid] = scrub_text(reason)
             if _asr_backend_pinned() or bid in tried:
                 # Pinned engine (never silently swapped), or auto-detect has
@@ -4294,10 +4209,7 @@ def release_transcription_backend(
     with _transcribe_backend_lock:
         if _transcribe_backend is None or now - _transcribe_last_used < idle_s:
             return False
-        # On Windows ROCm the worker requests eviction on behalf of its cached owner.
-        keeping = keep is not None and (
-            _transcribe_backend is keep or getattr(_transcribe_backend, "_rocm_asr_proxy", None) is keep
-        )
+        keeping = keep is not None and _transcribe_backend is keep
         if not keeping:
             backend = _transcribe_backend
             _transcribe_backend, _transcribe_backend_key = None, None
@@ -5181,9 +5093,9 @@ def _select_capture_asr_backend(*, skip_sherpa: bool) -> ASRBackend:
         # the CPU while the HIP GPU sat idle (#4317). _auto_detect() already
         # prefers the torch-native pipeline on exactly this host, so the capture
         # picker agrees with it instead of contradicting it. NVIDIA (CTranslate2
-        # owns the GPU), the qualified Windows HIP CT2 and plain CPU hosts all
-        # keep the fallback below: _ctranslate2_cuda_ok() is True on the first
-        # two, and _rocm_torch() is False on the third.
+        # owns the GPU) and plain CPU hosts keep the fallback below:
+        # _ctranslate2_cuda_ok() is True on the first, and _rocm_torch() is
+        # False on the second.
         #
         # Gated on the weights already being on disk, exactly like the parakeet
         # branch above: switching an auto pick to an engine whose model is not

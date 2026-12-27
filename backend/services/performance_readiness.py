@@ -54,11 +54,6 @@ def asr_installed(cls, broken=()):
                 "faster-whisper-isolated": ("faster_whisper", "ctranslate2")}
     if engine not in packages or not all(package_available(name) for name in packages[engine]):
         return False
-    if engine == "whisperx":
-        from core.windows_rocm.pipelines import whisperx_error
-
-        if whisperx_error():
-            return False
     if engine == "faster-whisper-isolated":
         return (Path(__file__).parents[1] / "engines/_asr_sidecar/main.py").is_file()
     return True

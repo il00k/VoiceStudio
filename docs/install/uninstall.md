@@ -2,7 +2,7 @@
 
 VoiceStudio is **fully local** — it has no accounts, no cloud state, and no
 background services. Removing it is just deleting the app plus the folders it
-wrote on your machine. This page lists every one of those folders per platform,
+wrote on your machine. This page lists every one of those folders,
 and ships a script that finds and removes them for you (with a dry-run first).
 
 > **TL;DR (the space hogs):** the two folders worth deleting are the **model
@@ -20,24 +20,12 @@ The Electron build finishes deletion through its signed desktop helper after the
 window exits, because Chromium keeps parts of its profile directory locked while
 the app is open. The same ownership checks and model-cache opt-in still apply.
 
-This is the right path if you installed the **.dmg / .exe / AppImage / .deb** —
+This is the right path if you installed the **AppImage or .deb** —
 you don't have the repo, so the script below isn't available to you.
 
 > **You may not need to uninstall.** Right above it, **Reset & remove** does the
 > same job at any scale you like — and leaves you with a working app instead of
 > no app. See [Resetting](#resetting-instead-of-uninstalling) below.
-
-## Windows uninstaller: keep or delete the downloads
-
-The Windows uninstaller (Settings → Apps) asks **"Also delete VoiceStudio's
-downloaded runtime and models?"**. The default is **No**, so a quick uninstall
-and reinstall does not re-download several GB, and a silent (`/S`) uninstall
-also keeps them. Choose **Yes** to delete `%APPDATA%\VoiceStudio\runtime` (the
-managed Python environment) and `%LOCALAPPDATA%\OmniVoice\hf_cache` (model
-weights) and free that space. Your voices and projects in `%APPDATA%\OmniVoice`
-are never deleted by the uninstaller; **Settings → Storage → Remove all data**
-(before uninstalling) or `scripts\uninstall.ps1 -Yes` removes those too.
-Runtime or model folders you moved to a custom location are left in place.
 
 ## Resetting instead of uninstalling
 
@@ -66,27 +54,20 @@ Two things it deliberately does **not** touch:
   interpreter gone too, that's **Remove all data** — the section above.
 
 The shared Hugging Face model cache is called out separately wherever it applies:
-on macOS and Linux it's the standard cache other AI tools use too, so removing it
-may delete models VoiceStudio never downloaded. (On Windows, and in portable
-installs, the cache is VoiceStudio's own — there's nothing to share, and the app
-says so.)
+it's the standard cache other AI tools use too, so removing it may delete models
+VoiceStudio never downloaded. (In portable installs, the cache is VoiceStudio's
+own — there's nothing to share, and the app says so.)
 
 ## The one-command uninstaller (from a clone)
 
 From a clone or the source tarball:
 
 ```bash
-# macOS / Linux — prints what it WOULD delete, with sizes, and stops:
+# prints what it WOULD delete, with sizes, and stops:
 scripts/uninstall.sh
 
 # actually delete, after you've read the dry-run:
 scripts/uninstall.sh --yes
-```
-
-```powershell
-# Windows (PowerShell) — dry-run, then delete:
-powershell -ExecutionPolicy Bypass -File scripts\uninstall.ps1
-powershell -ExecutionPolicy Bypass -File scripts\uninstall.ps1 -Yes
 ```
 
 **If you opted in to anonymous analytics** (and only then), the delete run
@@ -97,20 +78,13 @@ blocks the uninstall. If you never opted in (the default), nothing is sent and
 nothing is printed; the dry-run never sends anything either way.
 
 It covers the current desktop app and anything a final Tauri-era install
-(`com.debpalash.omnivoice-studio`) left behind. Add `--app` (macOS/Linux) or
-`-RemoveApp` (Windows) to also remove the installed app itself. On Windows,
-run `-Yes -RemoveApp` from a normal PowerShell window, without administrator
-rights. An elevated request stops before removing app data or launching an
-uninstaller; a dry run still lists the plan. If the installed app needs
-administrator approval, its own uninstaller asks for it. Alternatively, remove
-VoiceStudio through **Settings → Apps**, then run `-Yes` without `-RemoveApp`
-to clean up its remaining data.
+(`com.debpalash.omnivoice-studio`) left behind. Add `--app` to also remove the installed app itself.
 
 The script honors your custom locations: if you set `OMNIVOICE_DATA_DIR`,
 `OMNIVOICE_CACHE_DIR`, `OMNIVOICE_ENGINES_DIR`, `HF_HOME`, or `HF_HUB_CACHE` (or picked custom
 data/model folders during setup), export the same variables before running it
 and it will target those instead of the defaults. It never touches anything
-outside the VoiceStudio folders, and without `--app` / `-RemoveApp` it does
+outside the VoiceStudio folders, and without `--app` it does
 **not** delete the app itself (see "Remove the app" below) — so it's safe to run
 even if you only want to reclaim disk space and keep the app installed. A
 runtime you moved to a custom folder is removed only if the app created it
@@ -130,17 +104,6 @@ Four kinds of data, in up to four locations:
 | **App data** (voices, projects, DB, generated audio, sidecar engines, logs) | small–GBs | Your voice profiles and history live here. |
 | **App folder** (window state, update settings, desktop logs, updater cache) | tiny | Desktop-shell state. |
 
-### macOS
-
-```
-~/Library/Application Support/OmniVoice/      ← app data (voices, projects, omnivoice.db, outputs, omnivoice.log)
-~/Library/Application Support/VoiceStudio/    ← app folder + the managed Python env (runtime/project/.venv)
-~/Library/Logs/VoiceStudio/                   ← desktop-shell logs
-~/Library/Caches/voicestudio-electron-updater/ ← downloaded updates
-~/.config/omnivoice/                          ← saved env file (cache location, HF token, ROCm choice)
-~/.cache/huggingface/                         ← model weights (shared HF cache — see caveat)
-```
-
 ### Linux (AppImage / .deb)
 
 ```
@@ -153,31 +116,14 @@ Four kinds of data, in up to four locations:
 
 `$XDG_CONFIG_HOME` / `$XDG_CACHE_HOME` replace `~/.config` / `~/.cache` when set.
 
-### Windows
-
-```
-%APPDATA%\OmniVoice\                           ← app data (voices, projects, omnivoice.db, outputs, omnivoice.log)
-%APPDATA%\VoiceStudio\                         ← app folder, desktop logs, AND the managed Python env (runtime\project\.venv)
-%LOCALAPPDATA%\voicestudio-electron-updater\   ← downloaded updates
-%USERPROFILE%\.config\omnivoice\               ← saved env file (cache location, HF token, ROCm choice)
-%LOCALAPPDATA%\OmniVoice\hf_cache\             ← model weights (VoiceStudio uses a short path here to dodge MAX_PATH)
-```
-
 ### Left behind by a Tauri-era install
 
 If you used VoiceStudio before the Electron desktop app, these may also exist;
 the script removes them too:
 
 ```
-macOS:   ~/Library/Application Support/com.debpalash.omnivoice-studio/, ~/Library/Logs/OmniVoice/,
-         ~/Library/Logs/com.debpalash.omnivoice-studio/
-Linux:   ~/.local/share/com.debpalash.omnivoice-studio/, ~/.local/state/VoiceStudio/
-Windows: %LOCALAPPDATA%\com.debpalash.omnivoice-studio\, %LOCALAPPDATA%\OmniVoice\Logs\
+~/.local/share/com.debpalash.omnivoice-studio/, ~/.local/state/VoiceStudio/
 ```
-
-On Windows, if `HF_HOME` isn't set, VoiceStudio redirects the model cache to
-`%LOCALAPPDATA%\OmniVoice\hf_cache` (instead of `~/.cache/huggingface`) so deep
-model paths don't hit the 260-character `MAX_PATH` limit.
 
 ### Custom / portable locations
 
@@ -209,18 +155,13 @@ model paths don't hit the 260-character `MAX_PATH` limit.
 ## Remove the app itself
 
 The steps above clear the **data**; removing the installed **app** is the
-normal per-platform step:
+normal package step:
 
-- **macOS:** drag **VoiceStudio.app** from `/Applications` to the Trash.
-- **Windows:** **Settings → Apps → Installed apps → VoiceStudio →
-  Uninstall** (or via "Add or remove programs"). The non-elevated artifact
-  appears as **VoiceStudio (Current User)** and can be removed by that user
-  without administrator approval.
-- **Linux (AppImage):** delete the `.AppImage` file. If you integrated it into
+- **AppImage:** delete the `.AppImage` file. If you integrated it into
   your menu (e.g. with AppImageLauncher or a hand-written `.desktop` file),
   also remove `~/.local/share/applications/*voicestudio*.desktop` (or `*omnivoice*.desktop` from an older install) and any icon
   under `~/.local/share/icons/`.
-- **Linux (.deb):** `sudo apt remove voicestudio-electron` (this removes the
+- **.deb:** `sudo apt remove voicestudio-electron` (this removes the
   program; your data folders above are user data and are left in place —
   delete them with the script or by hand). An older Tauri-era package may also
   be installed: `sudo apt remove voicestudio`, or `omnivoice-studio` from before
@@ -229,7 +170,5 @@ normal per-platform step:
 ## Reinstalling later
 
 Nothing above is required before reinstalling — a fresh install rebuilds the
-Python env and re-downloads models on demand. Keep `~/Library/Application
-Support/OmniVoice/` (macOS) / `~/.omnivoice/` (Linux) / `%APPDATA%\OmniVoice\`
-(Windows) if you want to preserve your **voice profiles and projects** across a
+Python env and re-downloads models on demand. Keep `~/.omnivoice/` if you want to preserve your **voice profiles and projects** across a
 reinstall; delete it too for a truly clean slate.

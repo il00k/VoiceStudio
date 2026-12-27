@@ -24,41 +24,32 @@ _LOCKS = Path(__file__).resolve().parents[1] / "engines" / "locks"
 PYPI_MIRROR = "https://mirrors.aliyun.com/pypi/simple/"
 _PYTORCH_MIRROR = "https://mirrors.aliyun.com/pytorch-wheels/"
 
-_ALL = ("linux-x64", "win-x64", "mac-arm64")
-_PINNED_TORCH = (("linux-x64", "cpu"), ("win-x64", "cpu"), ("mac-arm64", "default"),
-                 ("linux-x64", "cu128"), ("win-x64", "cu128"))
-_CUDA_INDEX = tuple((host, "default") for host in _ALL) + (("linux-x64", "cu128"), ("win-x64", "cu128"))
+_PINNED_TORCH = (("linux-x64", "cpu"), ("linux-x64", "cu128"))
+_CUDA_INDEX = (("linux-x64", "default"), ("linux-x64", "cu128"))
 # Engine -> the hosts and PyTorch builds that have a list ("default": PyPI's own).
 LOCKED_ENGINES: dict[str, tuple[tuple[str, str], ...]] = {
-    "supertonic3": tuple((host, "default") for host in _ALL),
-    "pockettts": _PINNED_TORCH[:3],
-    "qwen3-tts": _PINNED_TORCH[3:],
+    "supertonic3": (("linux-x64", "default"),),
+    "pockettts": _PINNED_TORCH[:1],
+    "qwen3-tts": _PINNED_TORCH[1:],
     "cohere-transcribe": _PINNED_TORCH,
     "voxcpm2": _PINNED_TORCH,
     "cosyvoice": _PINNED_TORCH,
-    "moss-soundeffect": _PINNED_TORCH[3:],
-    "indextts2": (("linux-x64", "cu128"), ("win-x64", "cu128"), ("mac-arm64", "default")),
-    "moss-tts-v15": _PINNED_TORCH[3:],
+    "moss-soundeffect": _PINNED_TORCH[1:],
+    "indextts2": (("linux-x64", "cu128"),),
+    "moss-tts-v15": _PINNED_TORCH[1:],
     "moss-tts-nano": _CUDA_INDEX,
     "confucius4-tts": _CUDA_INDEX,
-    "dots-tts": (("linux-x64", "default"),),  # on a Mac, pynini has to be compiled
+    "dots-tts": (("linux-x64", "default"),),
     "ming-tts": (("linux-x64", "default"),),
-    "zonos3-small": (("mac-arm64", "default"),),
-    "ace-music-flash": (("linux-x64", "default"), ("win-x64", "cu130"), ("mac-arm64", "default")),
+    "ace-music-flash": (("linux-x64", "default"),),
 }
 
 
 def install_args(spec: "SidecarSpec", host: str) -> list[str]:
     """The engine's ``install_args`` as they are on *host*, whatever runs this."""
-    args = list(spec.install_args)
     if spec.engine_id == "ace-music-flash":
-        return ["-e", "{checkout}[mlx]" if host == "mac-arm64" else "{checkout}[pytorch]"]
-    if spec.engine_id == "cosyvoice":
-        from services.sidecar_install import _pyworld_install_args
-
-        system, machine = ("win32", "amd64") if host == "win-x64" else ("linux", "x86_64")
-        return [*args[:2], *_pyworld_install_args(system, machine)]
-    return args
+        return ["-e", "{checkout}[pytorch]"]
+    return list(spec.install_args)
 
 
 def spec_digest(spec: "SidecarSpec", host: str, flavour: str) -> str:
@@ -80,15 +71,11 @@ def part_path(lock: Path, part: str) -> Path:
 
 
 def _host(machine: str) -> Optional[str]:
-    if machine in ("x86_64", "amd64"):
-        return {"linux": "linux-x64", "win32": "win-x64"}.get(sys.platform)
-    return "mac-arm64" if machine == "arm64" and sys.platform == "darwin" else None
+    return "linux-x64" if machine in ("x86_64", "amd64") and sys.platform == "linux" else None
 
 
 def _flavour(spec: "SidecarSpec", host: str, cuda: bool) -> str:
     """Which PyTorch build the normal install would take on this host."""
-    if host == "mac-arm64":
-        return "default"
     if spec.torch_pins:
         return "cu128" if cuda else "cpu"
     if spec.cpu_torch_index:

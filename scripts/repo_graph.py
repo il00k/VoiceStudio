@@ -34,7 +34,7 @@ JS_IMPORT = re.compile(
 DOTTED = re.compile(r"[a-z_]\w*(?:\.\w+)+")
 # Regenerated or per-language files: an overlap there is mechanical, not a design clash.
 MECHANICAL = re.compile(
-    r"/i18n/locales/|^mobile/contract/|^docs/STRUCTURE\.md$|^docs/readme/|"
+    r"/i18n/locales/|^docs/STRUCTURE\.md$|^docs/readme/|"
     r"^docs/licensing/model-license-data\.json$|^changelog\.d/|^(?:bun|uv)\.lock$")
 
 

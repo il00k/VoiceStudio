@@ -16,7 +16,6 @@ on:
       - '**'
       - '!**/*.md'
       - '!docs/**'
-      - '!mobile/**'
       - '!tests/**'
       - '!backend/tests/**'
       - '!changelog.d/**'
@@ -33,7 +32,6 @@ on:
       - '**'
       - '!**/*.md'
       - '!docs/**'
-      - '!mobile/**'
       - '!tests/**'
       - '!backend/tests/**'
       - '!changelog.d/**'
@@ -98,7 +96,7 @@ jobs:
 
           def outside_package(file: object) -> bool:
               # Merge queues ignore workflow path filters. Retain only Nix's own
-              # mobile/.github exclusions; docs/test classification stays shared.
+              # .github exclusions; docs/test classification stays shared.
               if not isinstance(file, dict) or file.get("status") not in {"added", "modified", "removed", "renamed"}:
                   return False
               paths = [file.get("filename")]
@@ -106,7 +104,7 @@ jobs:
                   paths.append(file.get("previous_filename"))
               return all(isinstance(path, str) and path and not PurePosixPath(path).is_absolute()
                          and not any(part in {".", ".."} for part in path.split("/"))
-                         and path.startswith(("mobile/", ".github/"))
+                         and path.startswith(".github/")
                          and path != ".github/workflows/nix.yml" for path in paths)
 
 

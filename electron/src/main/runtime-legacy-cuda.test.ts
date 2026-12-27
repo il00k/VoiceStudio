@@ -150,8 +150,6 @@ async function fixture() {
     'config/app.json',
     'frontend/dist/index.html',
     'omnivoice/__init__.py',
-    'scripts/windows-rocm-recipe.json',
-    'scripts/smoke_windows_rocm.py',
     'vendor/wheels/docopt-0.6.2-py2.py3-none-any.whl',
   ]) {
     await writeFile(join(bundle, file), file);

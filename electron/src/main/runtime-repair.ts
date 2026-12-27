@@ -23,12 +23,6 @@ export interface MissingRuntimeFacts {
   /** The platform can never resolve the runtime (Intel Mac): repairing would only fail. */
   unsupported?: boolean;
   /**
-   * Windows ROCm is requested but this runtime was never installed with it.
-   * Switching means a multi-GB download from new hosts, so the user starts it;
-   * a working CUDA/CPU runtime is never silently replaced.
-   */
-  rocmNotYetInstalled?: boolean;
-  /**
    * The user cancelled this launch's setup. Their choice stands: the setup
    * screen offers Resume, and a cancel is neither restarted on their behalf nor
    * reported as a repair that failed.
@@ -42,7 +36,6 @@ export function decideMissingRuntime(facts: MissingRuntimeFacts): MissingRuntime
   if (!facts.packaged) return 'setup_api';
   if (
     facts.unsupported ||
-    facts.rocmNotYetInstalled ||
     facts.cancelled ||
     facts.interrupted ||
     !facts.previouslyInstalled

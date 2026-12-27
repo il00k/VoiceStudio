@@ -62,7 +62,7 @@ def _missing_module_is_omnivoice(exc: ModuleNotFoundError) -> bool:
 def _lazy_omnivoice():
     global _OmniVoice
     if _OmniVoice is None:
-        from core.windows_rocm.pipelines import prepare_audio_imports
+        from core.audio_imports import prepare_audio_imports
 
         prepare_audio_imports()
         try:
@@ -5449,11 +5449,8 @@ def get_diarization_pipeline(return_error: bool = False):
         except Exception as exc:
             logger.exception("Could not prepare native Sortformer")
             return (None, _classify_diarization_error(exc)) if return_error else None
-    from core.windows_rocm.pipelines import pipeline_error, prepare_audio_imports
+    from core.audio_imports import prepare_audio_imports
 
-    if reason := pipeline_error():
-        logger.warning("Speaker diarization unavailable: %s", reason)
-        return (None, DIARIZATION_ERR_LOAD) if return_error else None
     if _diar_pipeline is not None:
         return (_diar_pipeline, None) if return_error else _diar_pipeline
 

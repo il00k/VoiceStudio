@@ -50,7 +50,7 @@ def test_shim_is_idempotent(monkeypatch):
 def test_pyannote_binds_the_shim():
     """The real proof: after the shim, pyannote's own `hf_hub_download`
     reference translates `use_auth_token` rather than raising."""
-    from core.windows_rocm.pipelines import prepare_audio_imports
+    from core.audio_imports import prepare_audio_imports
 
     _ensure_pyannote_hf_token_compat()
     # As the app does before every pyannote import; without it this passed only

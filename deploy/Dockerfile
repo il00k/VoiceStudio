@@ -5,6 +5,9 @@
 # and an arm64 NVIDIA variant (DGX Spark / Grace, #2831) on a native arm64
 # runner, from the cuda-arm64-base stage below:
 #   BASE_IMAGE=cuda-arm64-base   (GPU_FLAVOR stays cuda)
+# and a CPU-only variant (machines with no NVIDIA or ROCm GPU, such as laptops
+# with integrated graphics), from the cpu-base stage below:
+#   BASE_IMAGE=cpu-base GPU_FLAVOR=cpu
 # Every base ships torch/torchaudio 2.8.0 preinstalled; the dependency install
 # below deliberately preserves them (see the GPU_FLAVOR guard).
 ARG BASE_IMAGE=pytorch/pytorch:2.10.0-cuda12.8-cudnn9-runtime
@@ -64,6 +67,26 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN python3 -m pip install --no-cache-dir \
     --index-url https://download.pytorch.org/whl/cu129 \
     torch==2.10.0+cu129 torchaudio==2.10.0 torchvision==0.25.0
+
+# ==========================================
+# CPU base: built only when BASE_IMAGE=cpu-base
+# ==========================================
+# The same torch trio as deploy/torch-constraints.txt, as PyTorch's CPU builds,
+# from its CPU index only (no PyPI fallback, so no CUDA build can slip in).
+FROM ubuntu:24.04 AS cpu-base
+ENV DEBIAN_FRONTEND=noninteractive \
+    PIP_BREAK_SYSTEM_PACKAGES=1
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 \
+    python3-dev \
+    python3-pip \
+    pkg-config \
+    cmake \
+    libopus-dev \
+    && rm -rf /var/lib/apt/lists/*
+RUN python3 -m pip install --no-cache-dir \
+    --index-url https://download.pytorch.org/whl/cpu \
+    torch==2.10.0+cpu torchaudio==2.10.0+cpu torchvision==0.25.0+cpu
 
 # ==========================================
 # Runtime Stage: Python & PyTorch Backend
@@ -191,7 +214,7 @@ RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
 ARG GPU_FLAVOR=cuda
 RUN python3 -c "import os, torch, torchaudio, torchvision; \
     flavor = os.environ['GPU_FLAVOR']; \
-    accel = torch.version.hip if flavor == 'rocm' else torch.version.cuda; \
+    accel = {'rocm': torch.version.hip, 'cuda': torch.version.cuda}.get(flavor, torch.__version__.endswith('+cpu') and 'cpu'); \
     print(f'torch={torch.__version__} torchaudio={torchaudio.__version__} torchvision={torchvision.__version__} {flavor}={accel}'); \
     assert accel, f'base image {flavor} torch was clobbered (now {torch.__version__})'; \
     import torchvision.ops; torchvision.ops.nms; \

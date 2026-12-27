@@ -12,7 +12,7 @@ import pytest
 from core.safe_archive import ArchiveError
 from services import project_bundle as b
 
-FIXTURES = Path(__file__).resolve().parents[1]/'mobile/contract/project-fixtures'
+FIXTURES = Path(__file__).resolve().parents[1]/'tests/fixtures/project-bundles'
 
 
 def test_shared_desktop_book_roundtrip_keeps_settings_and_phone_edits_win(tmp_path):

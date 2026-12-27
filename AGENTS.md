@@ -6,26 +6,18 @@ them. Triage reports from final Tauri installations toward the migration guide a
 preserve their immutable updater feeds. Some modules under `electron/src/shared/` remain
 temporarily shared by Electron; they are not a runnable app. New UI, IPC, setup
 instructions, tests, and browser assets belong in Electron; validate Electron on
-macOS, Windows and Linux.
+Linux.
 
-## Mobile: native iOS and Android (owner-set 2026-10-17)
+## Linux-only (Omarchy) desktop trim
 
-Every release builds desktop, iOS, Android and Docker from the same release tag
-and version (owner-set 2026-10-26). Phone downloads belong on the same GitHub
-Release; a missing channel is a release bug.
-
-`mobile/ios/` (Swift/SwiftUI) and `mobile/android/` (Kotlin/Compose) are native
-apps that run models **on the phone** (TTS, dictation, voice cloning, dub
-translation; owner-set 2026-10-18) and can also drive a user's own VoiceStudio
-computer. Phone first: once models are downloaded they work offline with no
-computer; pairing adds the heavy engines, chosen per task. The companion-only
-build is the base, not the product. They implement one shared contract,
-`mobile/contract/SPEC.md`: a mobile feature ships on both or neither.
-Theme, API and strings are generated, never hand-copied: `bun
-scripts/export-mobile-tokens.ts` (from the Electron theme), `uv run python
-scripts/export_openapi.py` (from the backend) and the Electron locale catalogs;
-`tests/test_mobile_contract.py` fails on drift. Desktop/web UI still belongs in
-Electron only.
+This branch is a Linux-only trim of VoiceStudio for one Omarchy machine (Arch
+Linux, Hyprland on Wayland). It builds the Electron desktop app for Linux x64 as
+AppImage and deb (`bun run dist`), installs from source (`scripts/install.sh`,
+Nix) and builds Docker images locally from `deploy/Dockerfile` (CUDA by default,
+CPU and ROCm through `BASE_IMAGE` and `GPU_FLAVOR`). It has no iOS or Android
+apps, no Windows or macOS builds, no store packages, and no release or image
+publishing. All desktop speech engines stay, including CosyVoice. The update
+checker still reads upstream `debpalash/VoiceStudio` GitHub Releases.
 
 # Agent Rules — VoiceStudio
 
@@ -40,10 +32,10 @@ Binding for every AI agent (Claude, Codex, Cursor, review bots, …). CLAUDE.md 
 - Run targeted tests while iterating; full suites only before landing.
 - Tests and CI simulate CI honestly: `HF_HUB_OFFLINE=1` + empty `HF_HUB_CACHE` — a populated dev cache masks real failures.
 
-## Cross-platform parity: behaviour, not performance
-- The parity rule covers user-visible BEHAVIOUR. Hardware acceleration varies by host by design (CUDA/MPS/DirectML, Triton availability, `torch.compile`); skipping an optimization where it physically cannot work is not a parity violation.
+## Linux parity: behaviour, not performance
+- The parity rule covers user-visible BEHAVIOUR. Hardware acceleration varies by host by design (CUDA/ROCm/Vulkan, Triton availability, `torch.compile`); skipping an optimization where it physically cannot work is not a parity violation.
 - Do not "fix" a parity finding by disabling a working optimization everywhere. That trades a real regression for a semantic one.
-- A feature the user can see and use on one OS but not another IS a violation. Judge by what the user can do, not by how fast it runs.
+- A feature the user can see and use in one Linux form but not another IS a violation. Judge by what the user can do, not by how fast it runs.
 
 ## Merge protocol (hard rules)
 1. Never merge without review. Harvest CodeRabbit + Greptile comments first; never merge with an unread Critical/P1.
@@ -61,11 +53,11 @@ licence/catalog data. CLA, identity and secret checks remain enabled.
 
 ## Change rules (see CLAUDE.md for full text)
 - Root-cause the class, not the instance; fail-before/pass-after regression test; smallest correct change.
-- Default behavior identical on macOS/Windows/Linux; platform-only features go behind explicit opt-in. Divergent default = P0.
-- Local-first: no new required network calls; any HF download gated on installed-ness or explicit user action; all synthetic audio through the `mark_synthetic` chokepoint. Sanctioned calls are listed in `.github/CONTRIBUTING.md` → Quality gates: user-started first-run setup (ffmpeg from GitHub `zackees/ffmpeg_bins`, the huggingface.co/hf-mirror.com reachability probe, `uv.lock`-pinned package downloads from their locked URLs or the chosen/auto-selected regional mirror incl. the parallel wheel prefetch, the Auto region's one-wheel PyPI vs Aliyun speed check, a user-clicked setup connection check (256 KiB from the affected pinned package URL, 15-second limit, no uploads), HF model downloads), opening/enabling the galleries (jsDelivr manifest, GitHub Releases), the dubbing demo videos only when the user clicks Download (sha256-pinned `voicestudio-gallery` GitHub Release assets, owner-approved 2026-11-21, `backend/services/demo_assets.py`), packaged update checks, user-clicked yt-dlp updates from PyPI, user-selected Windows ROCm setup (owner-approved 2026-10-26, hash-pinned: `repo.radeon.com` and `stable.repo.amd.com/rocm/whl-next/` wheels, the OpenNMT/CTranslate2 GitHub release, and this repository's own HIP CTranslate2 release (2026-11-09)), user-clicked optional engine installs/repairs (owner-approved 2026-11-07: GitHub source (branch clone, then the reviewed commit or its archive, plus pinned helper-source archives), a uv-managed python-build-standalone Python when missing, PyPI or mirror packages, the matching `download.pytorch.org` CUDA/CPU/ROCm PyTorch build, HF weights at install or first use), consent-gated analytics, separately opted-in automatic failure reports to the Supermetry public events endpoint (owner-approved 2026-11-14; off by default, closed content-free `config/diagnostics.json` policy, withdrawal stops delivery and invalidates queued reports; no messages/logs/raw stacks/dumps), prefilled-URL bug reports, phone content reports sent from a result's Report sheet, the Pro licence check after a key is entered, and VoiceStudio Cloud sign-in/account calls (and settings sync once cloud sync is on) only after the user turns them on (off by default; switching off stops them at once). Owner-approved exception (2026-09-28): the public GitHub star count may refresh automatically every 20 minutes, without credentials/referrer or user content; offline use remains unaffected.
+- Default behavior identical in the AppImage, deb, source install and Docker; features that work in only one form go behind explicit opt-in. Divergent default = P0.
+- Local-first: no new required network calls; any HF download gated on installed-ness or explicit user action; all synthetic audio through the `mark_synthetic` chokepoint. Sanctioned calls are listed in `.github/CONTRIBUTING.md` → Quality gates: user-started first-run setup (ffmpeg from GitHub `zackees/ffmpeg_bins`, the huggingface.co/hf-mirror.com reachability probe, `uv.lock`-pinned package downloads from their locked URLs or the chosen/auto-selected regional mirror incl. the parallel wheel prefetch, the Auto region's one-wheel PyPI vs Aliyun speed check, a user-clicked setup connection check (256 KiB from the affected pinned package URL, 15-second limit, no uploads), HF model downloads), opening/enabling the galleries (jsDelivr manifest, GitHub Releases), the dubbing demo videos only when the user clicks Download (sha256-pinned `voicestudio-gallery` GitHub Release assets, owner-approved 2026-11-21, `backend/services/demo_assets.py`), packaged update checks, user-clicked yt-dlp updates from PyPI, user-clicked optional engine installs/repairs (owner-approved 2026-11-07: GitHub source (branch clone, then the reviewed commit or its archive, plus pinned helper-source archives), a uv-managed python-build-standalone Python when missing, PyPI or mirror packages, the matching `download.pytorch.org` CUDA/CPU/ROCm PyTorch build, HF weights at install or first use), consent-gated analytics, separately opted-in automatic failure reports to the Supermetry public events endpoint (owner-approved 2026-11-14; off by default, closed content-free `config/diagnostics.json` policy, withdrawal stops delivery and invalidates queued reports; no messages/logs/raw stacks/dumps), prefilled-URL bug reports, the Pro licence check after a key is entered, and VoiceStudio Cloud sign-in/account calls (and settings sync once cloud sync is on) only after the user turns them on (off by default; switching off stops them at once). Owner-approved exception (2026-09-28): the public GitHub star count may refresh automatically every 20 minutes, without credentials/referrer or user content; offline use remains unaffected.
 - Every user-facing string via i18n, present in all `electron/src/renderer/src/i18n/locales/*.json` files (the catalog the app loads) with real translations; `tests/test_locale_parity.py` and Electron `locale:check` enforce it.
-- Docs-sync in the same PR. Changelog: one quiet one-liner per PR in `changelog.d/<PR#>.<type>.md` (not `CHANGELOG.md`), ending `(#N)` + `— thanks @user!` for community work; the release script folds fragments into Unreleased.
-- Tagged release announcements lead with the biggest user-visible change; redesigns need real UI screenshots and migrations need installer links and steps. Verify all contributor credits from the tag comparison and included PRs; list authors and bug reporters separately (see `docs/RELEASING.md`).
+- Docs-sync in the same PR. Changelog: one quiet one-liner per PR in `changelog.d/<PR#>.<type>.md` (not `CHANGELOG.md`), ending `(#N)` + `— thanks @user!` for community work; `scripts/changelog_fragments.py` folds them into Unreleased.
+- This branch publishes no releases, store packages, mobile apps or Docker images; do not restore those paths.
 - Versioning: root `package.json` is the single source of truth; never bump without the owner asking.
 - JavaScript dependency changes require regenerating root `bun.lock` (Docker runs `--frozen-lockfile`).
 - Attribution: commits, PR descriptions and comments carry only the submitter's git identity. Never credit an agent (no agent `Co-authored-by:`, "Generated with …", session links) and never add other names/emails. Human co-authors are fine. Enforced by the `commit-identity` check.

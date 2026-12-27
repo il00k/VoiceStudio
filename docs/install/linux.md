@@ -19,37 +19,14 @@ resolves anywhere, the app downloads its own checksummed static build;
 **Settings → Audio tools** shows which binaries are in use and lets you
 override them or update yt-dlp.
 
-## Install (Snap, AppImage or .deb)
-
-<a id="install-snap"></a>
-
-**Snap Store** (Ubuntu and other distributions with snapd):
-
-<a href="https://snapcraft.io/voicestudio"><img src="https://snapcraft.io/en/dark/install.svg" alt="Get it from the Snap Store" height="40" /></a>
-
-or from a terminal:
-
-```bash
-sudo snap install voicestudio
-```
-
-The snap updates itself through snapd. Recording and dictation need the
-microphone interface; if VoiceStudio cannot hear you, connect it once:
-
-```bash
-sudo snap connect voicestudio:audio-record
-```
-
-The snap runs through XWayland by default because native Wayland crashed it on
-some GNOME releases. To try native Wayland, launch it with
-`VOICESTUDIO_SNAP_OZONE_PLATFORM=wayland voicestudio`; on a revision built by
-Snapcraft Builds the variable is not read, so use
-`voicestudio --ozone-platform=wayland` instead.
+## Install (AppImage or .deb)
 
 <a id="install-appimage"></a>
 
-Download a package from the
-[Releases page](https://github.com/debpalash/VoiceStudio/releases/latest):
+This branch publishes no packages. Build them from a checkout with `bun run dist`
+(see [Building from source](#building-from-source)), or download the same files
+for an upstream version from the
+[upstream releases page](https://github.com/debpalash/VoiceStudio/releases/latest):
 
 | Package | File |
 |---|---|
@@ -90,7 +67,7 @@ installed through dpkg can apply updates with **Restart** in the app, which
 asks for administrator permission. You can also install the newer `.deb`
 through your package manager.
 
-Compare any download with the release's `SHA256SUMS.txt` before installing.
+Compare an upstream download with that release's `SHA256SUMS.txt` before installing.
 
 ### Machines without an NVIDIA GPU
 
@@ -100,10 +77,9 @@ driver is found, the packaged app's runtime setup installs the small CPU build
 of PyTorch rather than the CUDA build and its ~3 GB of `nvidia-*` packages,
 and needs about 5 GiB of free disk instead of 9 GiB. Pick a light voice engine
 (KittenTTS, Supertonic-3, PocketTTS) and a small Whisper model for the best
-speed. `OMNIVOICE_TORCH_VARIANT=cuda|cpu|rocm` overrides the detection (on Linux and Windows x64, NVIDIA cards of compute capability 5.0 to 6.x, all of them, with driver 525 or newer, get the CUDA 12.6 build automatically; see [Older NVIDIA cards](troubleshooting.md#older-nvidia-cards-gtx-9001000-series)), and an
+speed. `OMNIVOICE_TORCH_VARIANT=cuda|cpu|rocm` overrides the detection (on Linux x64, NVIDIA cards of compute capability 5.0 to 6.x, all of them, with driver 525 or newer, get the CUDA 12.6 build automatically; see [Older NVIDIA cards](troubleshooting.md#older-nvidia-cards-gtx-9001000-series)), and an
 existing install keeps working untouched. Source setup (`bun run setup:api`)
-also selects the locked CPU wheels on x86-64 hosts without NVIDIA. Linux ARM
-source installs keep their native PyPI wheels. See
+also selects the locked CPU wheels on x86-64 hosts without NVIDIA. See
 [CPU setup and overrides](../../electron/README.md#running-without-a-gpu).
 
 ## Building from source
@@ -159,7 +135,7 @@ node electron/scripts/node-version.mjs
 
 If the Node check fails, stop here, upgrade Node.js, and reopen your terminal
 before continuing. Then install dependencies and prepare the local backend
-(skip API setup when using an external backend or an Intel Mac):
+(skip API setup when using an external backend):
 
 ```bash
 bun install
@@ -173,38 +149,19 @@ already listening on port 3900, otherwise it starts its own. Other commands:
 | Command | What it does |
 |---|---|
 | `bun run desktop-prod` | Build Electron and launch the production bundle |
-| `bun run dist` | Build local installers (AppImage and `.deb`) in `electron/release/` without publishing |
+| `bun run dist` | Build the AppImage and `.deb` in `electron/release/` without publishing |
 | `bun run smoke-test` | Build and launch an isolated packaged app |
 
 See [Electron setup](../../electron/README.md) for backend configuration and
 quality gates. The first launch downloads model weights only when you install
 a model.
 
-### Arch Linux (AUR)
+### Arch Linux and Omarchy
 
-```bash
-yay -S voicestudio-bin   # or paru -S voicestudio-bin
-# Development build from the current main branch:
-yay -S voicestudio-git
-```
-
-The upstream maintainer maintains `voicestudio-bin`, which repackages the
-stable release `.deb`, and `voicestudio-git`, which builds current development
-sources. Install one variant at a time. The Git package builds the Electron
-app, native desktop bridge and pinned OmniVoice GGUF runtime; it needs a
-native toolchain, network access and sufficient disk space for the build.
-Its recipe and build instructions live in
-[`packaging/aur`](../../packaging/aur/README.md).
-
-Update AUR installs through your AUR helper. VoiceStudio leaves application
-updates to the system package manager for AUR and other repackaged Linux
-installs: a packaged app that is not an AppImage updates itself only when it is
-VoiceStudio's own `.deb` on a Debian-family system with `dpkg` and `apt-get`, so
-the AUR `voicestudio-bin` package never asks to run `apt-get` as root. The
-Git-package launcher also sets `VOICESTUDIO_DISABLE_UPDATER=1` to opt out
-explicitly; set the same variable for other package-managed installs. The
-AppImage still updates itself. Model and Python runtime setup remain explicit in
-the app.
+This branch has no AUR package. On Arch Linux or Omarchy, build the AppImage
+with `bun run dist` after installing the Arch prerequisites above, then run it
+from `electron/release/`. The AppImage updates itself from upstream releases;
+set `VOICESTUDIO_DISABLE_UPDATER=1` to turn that off for a local build.
 
 ### Nix / NixOS
 
@@ -222,18 +179,18 @@ uv's managed Python like the AppImage does, which on NixOS needs
 [nix-ld](https://github.com/nix-community/nix-ld). Its launcher sets
 `VOICESTUDIO_DISABLE_UPDATER=1`; update it with Nix.
 
-## ChromeOS, iPad and other devices
+## ChromeOS and other devices
 
-There is no native ChromeOS or iPadOS app, and VoiceStudio does not run
+There is no native ChromeOS, tablet or phone app, and VoiceStudio does not run
 inside the browser alone: the models need a real backend.
 
 - **Chromebook with Linux development environment on x86-64:** install the
-  AppImage or `.deb` ([Install](#install-snap-appimage-or-deb)). Expect CPU-only
+  AppImage or `.deb` ([Install](#install-appimage-or-deb)). Expect CPU-only
   generation (the container has no GPU access on most devices) and enough RAM
   for the model you pick. ARM Chromebooks are not supported: the Linux builds
   are x86-64 only.
-- **Any browser, including ChromeOS, iPad and phones:** run VoiceStudio on a
-  PC, Mac or server and open its web interface from the device. On the same
+- **Any browser, including ChromeOS, tablets and phones:** run VoiceStudio on a
+  Linux computer or server and open its web interface from the device. On the same
   network turn on **Network** sharing and scan the QR code; from anywhere, use
   Tailscale. See [Sharing & Remote Access](../sharing.md); for a headless host
   see [Docker](docker.md).
@@ -349,11 +306,9 @@ CUDA build** of PyTorch (the `pytorch-cuda` index in `pyproject.toml`), so on
 an AMD-only machine `torch.cuda.is_available()` is `False` and VoiceStudio runs
 on CPU until you opt into the ROCm variant.
 
-> **Running in Docker or Podman instead?** There's a prebuilt ROCm image —
-> `ghcr.io/debpalash/voicestudio:stable-rocm` — with GPU acceleration out of the
-> box; see [docker.md](docker.md#pull-and-run-amd-gpu--rocm). The rest of this
-> section is about source/desktop installs. Windows has its own opt-in ROCm
-> setup; see [windows-rocm.md](windows-rocm.md).
+> **Running in Docker or Podman instead?** Build the ROCm image from this
+> checkout with the Compose `rocm` profile; see [docker.md](docker.md). The rest
+> of this section is about source and desktop installs.
 
 **Radeon RX 9000 series (RDNA4: RX 9060 / 9070 / 9070 XT, `gfx1200`/`gfx1201`)**
 is supported natively by the ROCm build below (torch 2.10.0 from the `rocm7.1`
@@ -382,9 +337,7 @@ on resume or repair; switching from CUDA removes its old runtime packages,
 including after an earlier switch stopped before verification.
 The ROCm wheels are matched to the app's pinned `torch==2.10.0` (the rocm6.2 index
 only ever published up to torch 2.5.1). **Settings → Performance → GPU
-acceleration** reports which PyTorch build is installed. The option is ignored
-on macOS; on Windows it selects the opt-in stack in
-[windows-rocm.md](windows-rocm.md).
+acceleration** reports which PyTorch build is installed.
 
 **2. Source checkout.** `OMNIVOICE_TORCH_VARIANT=rocm bun run setup:api` swaps
 torch right after `uv sync`; `bun run dev` then starts the backend from that
@@ -452,7 +405,7 @@ Missing-kernel warnings retain their architecture-specific recovery advice.
 These checks identify a failed test, not its hardware or driver cause.
 
 Notes:
-- ROCm is exercised far less than the default CUDA/MPS/CPU paths — it works,
+- ROCm is exercised far less than the default CUDA and CPU paths — it works,
   but expect rough edges on consumer cards and report what you hit.
 - Unsupported GFX (e.g. some consumer RDNA cards): if it still won't run, set
   `HSA_OVERRIDE_GFX_VERSION` yourself to a supported architecture **of the same
@@ -486,7 +439,7 @@ Notes:
   Vulkan
   engines (OmniVoice GGUF, CosyVoice GGUF, whisper.cpp) need no ROCm at all.
   Faster-Whisper and WhisperX use CTranslate2, whose stock build is
-  NVIDIA-only, so on Linux ROCm they stay on the CPU; use PyTorch Whisper,
+  NVIDIA-only, so on ROCm they stay on the CPU; use PyTorch Whisper,
   which auto-detection already prefers on ROCm.
 - ZLUDA (CUDA-on-ROCm translation) is not used or supported: its PyTorch
   support is incomplete and its cuDNN path can be slower than the CPU. Use

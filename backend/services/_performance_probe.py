@@ -18,24 +18,12 @@ def _asr_ready(asr, cls, probe=None):
     if not (probe or asr._probe_available)(cls):
         return False
     if cls.id in {"faster-whisper", "faster-whisper-isolated"}:
-        from core.windows_rocm.isolation_policy import isolation_required
-
-        if isolation_required():
-            from services.performance_probe import isolated_asr_import_ready
-
-            return isolated_asr_import_ready()
-        from core.windows_rocm.ct2 import prepare_import
-
-        prepare_import()
         importlib.import_module("faster_whisper")
     return True
 
 
 def check(family, engine, broken=()):
     """Import only the requested runtime, without constructing user models."""
-    from core.windows_rocm.runtime import initialize_dll_search
-
-    initialize_dll_search()
     if family == "asr-import":
         if engine == "pytorch-whisper":
             from services.pytorch_whisper_options import pipeline_import_ready

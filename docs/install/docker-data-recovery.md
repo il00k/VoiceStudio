@@ -65,10 +65,11 @@ docker run -d --name omnivoice-migrated \
   -e OMNIVOICE_DATA_DIR=/root/.omnivoice \
   --mount "type=bind,src=$backup_dir/restored-data,dst=/root/.omnivoice" \
   --mount "type=bind,src=$backup_dir/restored-volume,dst=/app/omnivoice_data" \
-  ghcr.io/debpalash/voicestudio:stable
+  voicestudio:local-cpu
 ```
 
-Use the same GPU flags, image architecture/flavor and custom environment
+Build `voicestudio:local-cpu` first, as [the Docker guide](docker.md#build-and-run-cpu)
+shows. Use the same GPU flags, image architecture/flavor and custom environment
 settings as the original container; the command above is the CPU example.
 The two bind mounts preserve application paths and the existing Hugging Face
 cache. For subsequent upgrades, keep these same mount destinations and data

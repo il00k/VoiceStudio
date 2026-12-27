@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import datetime
 import json
-import os
 import re
 import subprocess
 import sys
@@ -33,16 +32,8 @@ from engines.dots_tts.install import compatible_constraints  # noqa: E402
 from services import engine_package_locks as locks  # noqa: E402
 from services import sidecar_install as si  # noqa: E402
 
-PLATFORM = {
-    "linux-x64": "x86_64-manylinux_2_28",
-    "win-x64": "x86_64-pc-windows-msvc",
-    "mac-arm64": "aarch64-apple-darwin",
-}
-WHEEL_PLATFORM = {
-    "linux-x64": re.compile(r"(manylinux|linux)[a-z0-9_.]*x86_64"),
-    "win-x64": re.compile(r"win_amd64"),
-    "mac-arm64": re.compile(r"macosx_[0-9_]+_(arm64|universal2)"),
-}
+PLATFORM = {"linux-x64": "x86_64-manylinux_2_28"}
+WHEEL_PLATFORM = {"linux-x64": re.compile(r"(manylinux|linux)[a-z0-9_.]*x86_64")}
 # Published only as source, and buildable without a compiler or another download.
 SOURCE_ONLY = {"antlr4-python3-runtime", "argbind", "crcmod", "distance", "jieba",
                "openai-whisper", "oss2", "randomname", "unidic-lite", "wget"}
@@ -51,10 +42,9 @@ OLD_SETUPTOOLS = ["setuptools<81", "wheel"]
 BUILD_TOOLS = {
     "voxcpm2": OLD_SETUPTOOLS,
     "indextts2": [*OLD_SETUPTOOLS, "hatchling>=1.27", "editables"],
-    "cosyvoice": [*OLD_SETUPTOOLS, "cython"],
-    "zonos3-small": ["setuptools>=84.1", "wheel"],
+    # Builds PyWorld, openai-whisper, antlr4 and wget, none of which needs pkg_resources.
+    "cosyvoice": ["setuptools>=83", "wheel", "cython"],
 }
-MLX_ENGINES = {"zonos3-small", "ace-music-flash"}
 # Mirrors need a few days to carry a new release.
 SETTLED_DAYS = 14
 
@@ -121,13 +111,22 @@ def compile_inputs(spec: si.SidecarSpec, host: str, flavour: str, tmp: Path) -> 
     return [*inputs, str(tmp / "in.txt")]
 
 
+def newest_patch(python: str) -> str:
+    """The release `uv venv --python X.Y` installs, so markers on patch versions resolve as there."""
+    listing = subprocess.run(["uv", "python", "list", python, "--only-downloads", "--output-format", "json"],
+                             capture_output=True, text=True, check=True).stdout
+    versions = [entry["version"] for entry in json.loads(listing)
+                if entry.get("implementation") == "cpython" and re.fullmatch(r"\d+\.\d+\.\d+", entry["version"])]
+    return max(versions, key=lambda v: tuple(map(int, v.split("."))))
+
+
 def write_lock(engine_id: str, host: str, flavour: str) -> str:
     spec = si.SPECS[engine_id]
     python = spec.venv_args[spec.venv_args.index("--python") + 1]
     index = f"https://download.pytorch.org/whl/{flavour}"
     settled = datetime.date.today() - datetime.timedelta(days=SETTLED_DAYS)
     argv = ["uv", "pip", "compile", "-q", "--no-header", "--no-annotate",
-            "--python-version", python, "--python-platform", PLATFORM[host],
+            "--python-version", newest_patch(python), "--python-platform", PLATFORM[host],
             "--exclude-newer", settled.isoformat()]
     if flavour != "default":
         argv += ["--extra-index-url", index, "--index-strategy", "unsafe-best-match"]
@@ -140,11 +139,10 @@ def write_lock(engine_id: str, host: str, flavour: str) -> str:
                  if re.match(r"[A-Za-z0-9_.-]+(\[[^]]*\])?==", line)}
         for name in sorted(exact | {"torch", "torchaudio", "torchvision"}):
             argv += ["--exclude-newer-package", f"{name}=false"]
-        env = {**os.environ, "MACOSX_DEPLOYMENT_TARGET": "14.0" if engine_id in MLX_ENGINES else "13.0"}
         # Outside the repository, whose pyproject.toml constrains the app's own packages.
         for wheels_only in (["--only-binary", ":all:"], []):
             done = subprocess.run([*argv, *wheels_only, *inputs], capture_output=True, text=True,
-                                  cwd=folder, env=env)
+                                  cwd=folder)
             if done.returncode == 0:
                 break
     if done.returncode:

@@ -122,8 +122,6 @@ async function fixture() {
     'config/app.json',
     'frontend/dist/index.html',
     'omnivoice/__init__.py',
-    'scripts/windows-rocm-recipe.json',
-    'scripts/smoke_windows_rocm.py',
     'vendor/wheels/docopt-0.6.2-py2.py3-none-any.whl',
   ]) {
     await writeFile(join(bundle, file), file);
@@ -377,20 +375,6 @@ describe('Linux ROCm install dependency selection', () => {
       expect(await runtimeReady(f.bundle, f.project)).toBe(true);
     },
   );
-});
-
-it('estimates disk space without accepting unsupported Windows ARM64 ROCm installs', async () => {
-  forcePlatform('win32');
-  vi.spyOn(process, 'arch', 'get').mockReturnValue('arm64');
-  vi.stubEnv('OMNIVOICE_TORCH_VARIANT', 'rocm');
-  expect(runtimeRequiredGib()).toBe(9);
-  const { bundle, project } = await fixture();
-  const run = vi.fn();
-  await expect(
-    installRuntime(bundle, project, null, run, new AbortController().signal),
-  ).rejects.toThrow('Windows ROCm requires Windows x64 Python 3.12 (cp312).');
-  expect(run).not.toHaveBeenCalled();
-  expect(downloadRuntimeInstaller).not.toHaveBeenCalled();
 });
 
 describe('packaged runtime setup', () => {

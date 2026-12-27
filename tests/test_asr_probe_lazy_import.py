@@ -42,9 +42,6 @@ def fake_packages(tmp_path, monkeypatch):
 def probe_gates_open(monkeypatch):
     """Open the platform/native gates so each probe reaches its import check."""
     monkeypatch.setattr("core.device_caps.mlx_supported", lambda: (True, ""))
-    monkeypatch.setattr("core.windows_rocm.ct2.availability_status", lambda *a, **k: None)
-    monkeypatch.setattr("core.windows_rocm.pipelines.pipeline_error", lambda *a, **k: None)
-    monkeypatch.setattr("core.windows_rocm.pipelines.whisperx_error", lambda *a, **k: None)
     monkeypatch.setattr(ab, "_ctranslate2_execstack_ok", lambda: (True, "ok"))
     monkeypatch.setattr(ab, "_ctranslate2_cudnn_ok", lambda: (True, "ready"))
 
@@ -213,7 +210,6 @@ def test_probe_crash_never_escapes_is_available(monkeypatch, backend):
 def test_subprocess_asr_probe_separates_crash_from_missing(fake_packages, monkeypatch, body, expected):
     from services.subprocess_asr import IsolatedFasterWhisperBackend as SubprocessASRBackend
 
-    monkeypatch.setattr("core.windows_rocm.asr_isolation.availability_status", lambda *a, **k: None)
     fake_packages(faster_whisper=f"import os\n{body}\n")
     ok, reason = SubprocessASRBackend.is_available()
     assert not ok and reason.startswith(expected), reason

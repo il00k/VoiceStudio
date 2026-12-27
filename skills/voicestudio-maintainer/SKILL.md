@@ -37,9 +37,9 @@ Lead with the outcome and evidence. Credit concrete contributor work. Do not clo
 When maintaining debpalash/VoiceStudio, consult its current rules rather than old architecture assumptions:
 - Electron development and packaging: `electron/README.md`, `electron/package.json`, and `.github/workflows/`.
 - Backend contracts: running `/openapi.json`, `backend/api/`, and targeted tests.
-- Release channels and version ownership: `docs/RELEASING.md` and CLAUDE.md. Never infer a version bump from a fix request.
+- Release channels and version ownership: CLAUDE.md. This Linux-only branch publishes no releases. Never infer a version bump from a fix request.
 - Read CodeRabbit/Greptile findings and required CI before merging. Follow main's post-merge CI.
-- Preserve local-first behavior, cross-platform behavior, model-install consent, synthetic-audio marking, and localization requirements.
+- Preserve local-first behavior, Linux parity across AppImage, deb, source and Docker, model-install consent, synthetic-audio marking, and localization requirements.
 
 ## Current development commands
 
@@ -68,11 +68,9 @@ branding cleanup.
 Electron is the only desktop app and web UI. The Tauri shell is removed; do not
 restore it. Its final v0.5.3 updater feeds are immutable compatibility assets,
 and old Tauri installs move over with `docs/electron-migration.md`.
-Use `electron-build.yml` for artifact-only packaging rehearsals; inspect its
-results for Windows x64, Linux, macOS Intel, and macOS Apple Silicon (Windows
-ARM64 is an experimental leg that may fail without blocking).
-Do not dispatch release/publishing workflows to test packaging. Signing, updater
-migration, and successful installation are separate checks from a green build.
+Use `electron-build.yml` for artifact-only packaging rehearsals; it builds the
+Linux x64 AppImage and deb. This branch has no release or publishing workflows.
+Updater checks and successful installation are separate checks from a green build.
 The app version comes from the root `package.json` (mirrored in `pyproject.toml`
 and `backend/core/version.py`); do not bump it without an explicit versioning task.
 

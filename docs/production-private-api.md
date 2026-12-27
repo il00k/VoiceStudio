@@ -1,7 +1,7 @@
 # Production private API service
 
-For a private application backend calling VoiceStudio, run the versioned Docker
-image as an internal service. Do not expose port 3900 directly to the public
+For a private application backend calling VoiceStudio, build the Docker image
+from a tagged checkout and run it as an internal service. Do not expose port 3900 directly to the public
 internet.
 
 ## Recommended baseline
@@ -9,7 +9,10 @@ internet.
 ```yaml
 services:
   voicestudio:
-    image: ghcr.io/debpalash/voicestudio:0.5.6
+    image: voicestudio:local-cuda
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
     restart: unless-stopped
     environment:
       OMNIVOICE_API_KEY: ${OMNIVOICE_API_KEY:?set a long random key}
@@ -41,10 +44,11 @@ The image binds `0.0.0.0` inside the container on its own; the host-side
 `OMNIVOICE_DATA_DIR=/app/omnivoice_data` keeps application state on the named
 volume across container recreation.
 
-Pin an exact release tag. `:latest` and `:main` are rolling previews;
-`:stable` moves whenever a stable release is published. AMD hosts use the
-matching `:0.5.6-rocm` image and the device mapping documented in
-[Docker installation](install/docker.md#pull-and-run-amd-gpu--rocm).
+No images are published. Check out an exact release tag before you build, so
+the image does not follow `main`. Run Compose from the repository root, or set
+`context` to the checkout path. AMD hosts build the ROCm flavor and use the
+device mapping documented in
+[Docker installation](install/docker.md#build-and-run-amd-gpu--rocm).
 
 ## Network boundary
 

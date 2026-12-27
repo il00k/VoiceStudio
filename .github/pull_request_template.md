@@ -56,13 +56,10 @@ Before changing anything, read https://github.com/debpalash/VoiceStudio/blob/mai
 - [ ] User-visible change: I added a one-line `changelog.d/<PR#>.<type>.md` fragment (not `CHANGELOG.md`)
 - [ ] No local machine paths, logs, or personal env details in this PR
 - [ ] Maintained version files are in sync (if an owner-requested bump): root `package.json`, `pyproject.toml`, `backend/core/version.py`, and lockfiles
-- [ ] If this PR changes runtime behavior, the regression fixture at `tests/fixtures/omnivoice_data/` still loads green on the `smoke-matrix` CI job (macOS + Windows + Linux)
+- [ ] If this PR changes runtime behavior, the regression fixture at `tests/fixtures/omnivoice_data/` still loads green on the `smoke-matrix` CI job (Linux)
 
 ## Release cadence
 
-VoiceStudio ships **continuous-to-main** — no release candidates, no soak windows.
-Every merged PR is immediately part of rolling source (`main`) and Docker
-`:latest`. Electron artifact rehearsals validate desktop packages without publishing.
-Version bumps require owner approval; validated releases are tagged from `main`
-and published explicitly under [the release checklist](../docs/RELEASING.md).
-Users who want stability install an Electron release or pin Docker `:stable`.
+VoiceStudio ships **continuous-to-main**, with no release candidates and no soak windows.
+This Linux-only branch publishes no releases and no Docker images. CI builds the
+AppImage and deb without publishing them. Version bumps require owner approval.

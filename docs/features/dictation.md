@@ -22,7 +22,7 @@ the recorder window, waits for its acknowledgement, and confirms success only
 after the microphone start is accepted. The page reports when dictation is
 disabled, the request is rejected or times out, or the recorder fails to start.
 
-Whisper Tiny is the recommended default on macOS, Windows, and Linux. It
+Whisper Tiny is the recommended default. It
 auto-detects more than 90 languages. Parakeet TDT v3 remains available for its
 25 supported European languages, but it is not selected automatically.
 
@@ -82,8 +82,8 @@ transcription requests retain their original options.
 
 The desktop captures the target at shortcut-down and carries its session ID
 through partial, utterance, and summary messages. A late result from an older
-session cannot use a newer session's target. macOS, Windows, and X11 validate
-and reactivate the captured process/window before insertion. Wayland does not
+session cannot use a newer session's target. X11 validates
+and reactivates the captured window before insertion. Wayland does not
 expose a portable target identity or arbitrary foreign-window activation, so
 the safe default leaves the transcript copied instead of guessing which app
 should receive it. The GTK pill remains non-focusable.
@@ -99,15 +99,8 @@ attempting a lossy restore.
 
 ## Platform behavior
 
-On macOS, native keyboard creation, layout lookup, paste and live typing run on
-the main thread in both desktop shells. Session and clipboard work stays on its
-existing worker path, and paste keeps the active keyboard layout's Command-V
-mapping rather than assuming a physical QWERTY key.
-
 | Platform | Automatic insertion |
 | --- | --- |
-| macOS | Reactivates the captured application and sends Command-V. Without Accessibility permission, the result stays copied. |
-| Windows | Validates the captured window and process, requests foreground activation, then sends Ctrl-V. If Windows denies activation, the result stays copied. |
 | Linux X11 | Reactivates the captured X11 window through EWMH, verifies it, then sends Ctrl-V. |
 | Wayland | Leaves the complete transcript copied because a portable captured-window identity is unavailable. |
 | Browser mode | Copies the transcript; browsers cannot target another desktop app. |

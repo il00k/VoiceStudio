@@ -16,22 +16,16 @@ pins `transformers>=5.3` — the same isolation primitive used by
 
 ## Platform support
 
-- **Linux / macOS only.** dots.tts's upstream package declares Linux and
-  macOS classifiers and has **no Windows install path**. On Windows this
-  engine reports itself unavailable in **Model Catalogue**; use the
-  [audio.cpp dots.tts engine](audio-cpp.md#dotstts) (`audiocpp-dots`)
-  instead, which runs the same model natively on Windows, macOS and Linux.
-- **No MPS.** Upstream device selection is CUDA-or-CPU with no Metal branch,
-  so on Apple Silicon the official package runs on **CPU** (slow but
-  correct). A faster Apple-Silicon path exists only via community MLX ports,
-  which VoiceStudio does not auto-wire.
+- **Linux.** dots.tts's upstream package supports Linux. The
+  [audio.cpp dots.tts engine](audio-cpp.md#dotstts) (`audiocpp-dots`) runs the
+  same model on a different runtime.
+- **CUDA or CPU.** Upstream device selection is CUDA-or-CPU.
 - **VRAM:** ~9 GB checkpoint; a 12–16 GB CUDA GPU is the realistic target.
 
 ## One-click install
 
-On Linux and macOS, **Model Catalogue → dots.tts → Install** does the
-steps below for you. It installs into its own folder under VoiceStudio's data directory, with its own Python environment. Nothing it installs touches VoiceStudio itself or any other engine, so you can switch to it and back without breaking what already worked. **Delete** in the same row removes only that folder. It is not offered on Windows, where upstream
-publishes no install. The ~9 GB checkpoint still downloads on first synthesis.
+**Model Catalogue → dots.tts → Install** does the
+steps below for you. It installs into its own folder under VoiceStudio's data directory, with its own Python environment. Nothing it installs touches VoiceStudio itself or any other engine, so you can switch to it and back without breaking what already worked. **Delete** in the same row removes only that folder. The ~9 GB checkpoint still downloads on first synthesis.
 
 The first synthesis downloads the weights, which takes a while on a slow
 connection. The generation stays alive while the download makes progress;
@@ -39,7 +33,7 @@ if a stalled download runs out of time, raise the compute-time budget in
 **Settings → Performance & Device** and try again.
 
 The installer and lazy bootstrap pass the constraints file as an encoded local
-file URL. This preserves spaces (including macOS `Application Support`) and
+file URL. This preserves spaces and
 reserved characters without moving your engine or model data.
 
 ### Dependencies and retrying a failed install
@@ -50,19 +44,9 @@ VoiceStudio replaces the unavailable upstream `gradio==6.17.0` pin with
 constraints, custom/newer pins, downloaded models and working environments stay
 intact. Managed installation and lazy bootstrap both use Python 3.11.
 
-The text normalizer depends on Pynini. Linux x86-64 has binary wheels; macOS
-and other hosts may need to build it against **OpenFst with FAR support** and a
-C++ compiler. On macOS install Xcode command-line tools (`xcode-select --install`)
-and `brew install openfst`. Set the following in the terminal launching
-VoiceStudio (or Settings → Environment) if Homebrew headers/libraries are not
-already on the compiler search path:
-
-```bash
-export CPLUS_INCLUDE_PATH="$(brew --prefix openfst)/include${CPLUS_INCLUDE_PATH:+:$CPLUS_INCLUDE_PATH}"
-export LIBRARY_PATH="$(brew --prefix openfst)/lib${LIBRARY_PATH:+:$LIBRARY_PATH}"
-```
-
-On Debian/Ubuntu source-build hosts, install
+The text normalizer depends on Pynini. Linux x86-64 has binary wheels; other
+hosts may need to build it against **OpenFst with FAR support** and a C++
+compiler. On Debian/Ubuntu source-build hosts, install
 `sudo apt install libfst-dev libfst-tools build-essential`. Other distributions
 need the equivalent OpenFst development package, including FAR libraries.
 Retry **Install** after preparing these dependencies; it reuses the existing
@@ -102,9 +86,8 @@ dots.tts is **not** bundled (large checkpoint + conflicting `transformers`).
    contains `pyproject.toml` and `constraints/`):
 
    ```bash
-   # macOS / Linux
-   echo 'export OMNIVOICE_DOTS_TTS_DIR=$HOME/code/dots.tts' >> ~/.zshrc
-   source ~/.zshrc
+   echo 'export OMNIVOICE_DOTS_TTS_DIR=$HOME/code/dots.tts' >> ~/.bashrc
+   source ~/.bashrc
    ```
 
 5. Restart VoiceStudio. dots.tts appears in **Model Catalogue** with
@@ -145,11 +128,6 @@ reference audio whenever a transcript is given, so VoiceStudio drops a stray
 > **4** flow-matching steps — pass `num_step=4`.
 
 ## Common errors
-
-### `dots.tts is not supported on Windows ...`
-
-Upstream is Linux/macOS only. Use the [audio.cpp dots.tts engine](audio-cpp.md#dotstts),
-which runs natively on Windows.
 
 ### `dots.tts venv not found. Set OMNIVOICE_DOTS_TTS_DIR ...`
 

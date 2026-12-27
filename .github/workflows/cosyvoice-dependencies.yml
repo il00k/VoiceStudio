@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, macos-15, windows-2022]
+        os: [ubuntu-22.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -47,7 +47,6 @@ jobs:
         run: |
           uv venv --python 3.10 .cosyvoice-probe
           probe_python=.cosyvoice-probe/bin/python
-          if [[ "$RUNNER_OS" == Windows ]]; then probe_python=.cosyvoice-probe/Scripts/python.exe; fi
           # Same source as _pyworld_install_args in backend/services/sidecar_install.py.
           pyworld=('pyworld @ git+https://github.com/JeremyCCHsu/Python-Wrapper-for-World-Vocoder.git@f31ad88d543fdaebbda2d0c9a5e4d4f991ae0b6c')
           if [[ "$RUNNER_OS" == Windows ]]; then pyworld=('pyworld==0.3.5' --only-binary pyworld); fi
