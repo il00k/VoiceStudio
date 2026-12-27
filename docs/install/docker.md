@@ -576,4 +576,88 @@ CUDA images include an isolated cuDNN 8 compatibility library directory for Whis
 
 ## Build and test the trimmed app in Docker
 
-See the steps below.
+These steps build the CPU image and test it in containers that see nothing of
+your home folder, credentials or Docker socket, and publish no port. They fit a
+laptop with about 13 GiB of RAM: run one heavy step at a time.
+
+**1. Build the image** with a BuildKit builder capped at 7 GiB and six cores:
+
+```sh
+docker buildx create --name vs-builder --driver docker-container \
+  --driver-opt memory=7g --driver-opt memory-swap=9g --driver-opt cpuset-cpus=0-5 --bootstrap
+docker buildx build --builder vs-builder -f deploy/Dockerfile \
+  --build-arg BASE_IMAGE=cpu-base --build-arg GPU_FLAVOR=cpu \
+  -t voicestudio:local-cpu --load .
+docker stop buildx_buildkit_vs-builder0
+```
+
+The build fails on its own if the CPU torch was replaced, an override did not
+apply, or a package is below its security floor.
+
+**2. Run the Python tests** in a throwaway container from that image, as a
+non-root user (permission tests pass trivially as root), with two workers:
+
+```sh
+docker run -d --name vs-tests --memory 3g --memory-swap 5g --cpus 3 \
+  --entrypoint sleep voicestudio:local-cpu infinity
+git ls-files -z | tar --null -T - -cf /tmp/vs-tree.tar
+docker cp /tmp/vs-tree.tar vs-tests:/tmp/tree.tar
+docker exec vs-tests sh -c 'apt-get update -qq && apt-get install -y -qq git >/dev/null &&
+  useradd -m tester && mkdir /src && cd /src && tar xf /tmp/tree.tar &&
+  git init -q && git add -A && git -c user.email=t@t -c user.name=t commit -qm tree &&
+  chown -R tester /src &&
+  uv pip install --python python3 "pytest>=9.0.3" "pytest-asyncio>=1.3.0" "pytest-xdist>=3.6" "httpx>=0.28.1" ruff==0.17.6'
+docker exec -u tester -e HOME=/home/tester -e HF_HUB_OFFLINE=1 -e HF_HUB_CACHE=/tmp/empty-hf \
+  -w /src vs-tests python3 -m pytest tests -q -n 2
+docker exec -u tester -e HOME=/home/tester -e HF_HUB_OFFLINE=1 \
+  -w /src vs-tests python3 -m pytest backend/tests -q -n 2 --dist loadfile
+```
+
+The image installs from `pyproject.toml`, not `uv.lock`. To test against the
+locked versions as CI does, first run `uv export --frozen --no-hashes --group
+dev --no-emit-project` in the container, drop the torch and `nvidia-*` lines,
+and `uv pip install --no-deps -r` the rest.
+
+**3. Run the Electron checks** in a `node:24` container with Bun 1.4.2:
+
+```sh
+docker run -d --name vs-node --memory 3g --memory-swap 5g --cpus 3 --entrypoint sleep node:24 infinity
+docker cp /tmp/vs-tree.tar vs-node:/tmp/tree.tar
+docker exec vs-node sh -c 'npm i -g bun@1.4.2 && mkdir /src && cd /src && tar xf /tmp/tree.tar &&
+  ELECTRON_SKIP_BINARY_DOWNLOAD=1 bun install --frozen-lockfile'
+docker exec -w /src/electron vs-node sh -c 'bun run typecheck && bun run test && bun run build && bun run build:web'
+docker exec -w /src vs-node node --test tests/frontend/*.test.mjs
+```
+
+**4. Start the app and check it answers**, still without publishing a port:
+
+```sh
+docker run -d --name vs-app --memory 4g --memory-swap 8g --cpus 4 \
+  -v vs-data:/app/omnivoice_data voicestudio:local-cpu
+docker exec vs-app curl -fsS http://127.0.0.1:3900/health
+```
+
+Requests sent from inside the container come from loopback, so the
+installer and admin routes accept them. To open the UI from your own browser,
+add `-p 127.0.0.1:3900:3900` and set `OMNIVOICE_API_KEY`.
+
+**5. Install CosyVoice and generate speech** through the app's own routes:
+
+```sh
+docker exec vs-app curl -fsS -X POST http://127.0.0.1:3900/engines/sidecar/cosyvoice/install
+docker exec vs-app curl -fsS http://127.0.0.1:3900/engines/sidecar/cosyvoice/install/status
+docker exec vs-app curl -fsS -o /tmp/cosyvoice.wav -X POST http://127.0.0.1:3900/generate \
+  -F "text=Hello from VoiceStudio." -F language=en -F engine=cosyvoice -F denoise=false
+docker cp vs-app:/tmp/cosyvoice.wav .
+```
+
+Poll the status route until `installed` is true; the first install downloads
+about 5 GB of weights. CosyVoice 3 on the CPU needs about 4 GB of memory once
+loaded, so stop the test containers first.
+
+**6. Clean up** only what these steps created:
+
+```sh
+docker rm -f vs-tests vs-node vs-app
+docker buildx rm vs-builder
+```
