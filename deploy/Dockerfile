@@ -76,7 +76,8 @@ RUN python3 -m pip install --no-cache-dir \
 FROM ubuntu:24.04 AS cpu-base
 ENV DEBIAN_FRONTEND=noninteractive \
     PIP_BREAK_SYSTEM_PACKAGES=1
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# The base image's own packages can lag its security updates (login, passwd).
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get install -y --no-install-recommends \
     python3 \
     python3-dev \
     python3-pip \
