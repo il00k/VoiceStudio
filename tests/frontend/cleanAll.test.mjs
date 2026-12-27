@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { appDataPaths, cleanAll, planCleanup } from '../../scripts/clean-all.mjs';
 
-test('plain make preserves the release default and never selects cleanup', (t) => {
+test('plain make lists the targets and never selects cleanup', (t) => {
   const ctx = fixture(t);
   const makefile = fileURLToPath(new URL('../../Makefile', import.meta.url));
   const result = spawnSync('make', ['--dry-run', '--file', makefile], {
@@ -18,7 +18,7 @@ test('plain make preserves the release default and never selects cleanup', (t) =
     return;
   }
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /uv run python scripts\/release\.py/);
+  assert.match(result.stdout, /grep -E/);
   assert.doesNotMatch(result.stdout, /clean-all\.mjs/);
 });
 
@@ -58,8 +58,6 @@ test('cleans nested dependencies, arbitrary venv names, builds, caches and app d
   const artifacts = [
     '.venv/lib/file', 'electron/node_modules/lib/file', 'node_modules/lib/file',
     'backend/custom-python/pyvenv.cfg', 'backend/__pycache__/file.pyc',
-    'mobile/android/app/build/file', 'mobile/android/.gradle/file',
-    'mobile/ios/VoiceStudioKit/.build/file', 'mobile/ios/.build-device/file',
     'native/desktop-bridge/target/debug/file', 'electron/out/main.js',
     'electron/release/installer', '.cache/iphone/file', 'omnivoice_data/voices/file',
     'omnivoice.log', '.coverage', 'electron/tsconfig.tsbuildinfo',

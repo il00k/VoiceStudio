@@ -4,7 +4,6 @@ import {
   chmodSync,
   cpSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -16,7 +15,6 @@ import { fileURLToPath } from 'node:url';
 import { Arch } from 'builder-util';
 import { assertBundleSymlinks } from './packaging/bundle-symlinks.mjs';
 import { packagePlatform } from './packaging/platform.mjs';
-import { MAS_APP_GROUP } from '../config/mac-app-store.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const CLI_BUILD_REQUIREMENT = 'pyinstaller==6.22.3';
@@ -72,16 +70,13 @@ export function wirePackagedCli(context, bundle) {
       '#!/bin/sh\nexec "$(dirname "$(readlink -f "$0")")/resources/cli/voicestudio" "$@"\n',
     );
     chmodSync(publicEntry, 0o755);
-  } else if (platform === 'darwin') {
+  } else {
     desktop = join(
       context.appOutDir,
       `${context.packager.appInfo.productFilename}.app`,
       'Contents/MacOS',
       context.packager.appInfo.productFilename,
     );
-  } else {
-    desktop = join(context.appOutDir, `${context.packager.appInfo.productFilename}.exe`);
-    cpSync(join(root, 'electron/packaging/cli-path.ps1'), join(destination, 'path.ps1'));
   }
   writeFileSync(
     join(destination, 'desktop.json'),
@@ -95,26 +90,21 @@ export function wirePackagedCli(context, bundle) {
             ? join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`)
             : desktop,
         ),
-        method: platform === 'darwin' ? 'dmg' : platform === 'win32' ? 'nsis' : 'directory',
+        method: platform === 'darwin' ? 'dmg' : 'directory',
         arch: Arch[context.arch] ?? process.arch,
         distribution: context.packager.config?.extraMetadata?.voicestudioDistribution ?? 'direct',
-        // The sandboxed MAS command finds its configuration and the app's
-        // backend record in this shared group container.
-        ...(context.packager.config?.extraMetadata?.voicestudioDistribution === 'mac-app-store'
-          ? { appGroup: MAS_APP_GROUP }
-          : {}),
       },
       null,
       2,
     ) + '\n',
   );
-  return join(destination, `voicestudio${platform === 'win32' ? '.exe' : ''}`);
+  return join(destination, 'voicestudio');
 }
 
 export async function packageCli(context) {
   if (
     packagePlatform(context) !== process.platform ||
-    (Arch[context.arch] !== process.arch && process.platform !== 'win32')
+    Arch[context.arch] !== process.arch
   ) {
     throw new Error('Build the CLI on a runner matching the desktop target OS and architecture.');
   }
@@ -127,16 +117,6 @@ export async function packageCli(context) {
       windowsHide: true,
     });
     command = wirePackagedCli(context, join(work, 'dist/voicestudio'));
-    if (packagePlatform(context) === 'win32') {
-      const signFiles = async (directory) => {
-        for (const item of readdirSync(directory, { withFileTypes: true })) {
-          const file = join(directory, item.name);
-          if (item.isDirectory()) await signFiles(file);
-          else if (/\.(exe|dll|pyd)$/i.test(item.name)) await context.packager.signIf(file);
-        }
-      };
-      await signFiles(dirname(command));
-    }
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

@@ -45,23 +45,18 @@ export interface UpdateFeed {
 function feedChannelName(
   platform: NodeJS.Platform = process.platform,
   arch: string = process.arch,
-  distribution: DistributionTarget = CURRENT_DISTRIBUTION,
   channel: UpdateChannel = 'stable',
 ): string {
-  // Store builds are stable-only: the Store listing is the beta gate.
-  const prefix =
-    distribution === 'microsoft-store' ? 'electron-microsoft-store-stable' : `electron-${channel}`;
-  return `${prefix}-${platform}-${arch}`;
+  return `electron-${channel}-${platform}-${arch}`;
 }
 
 export function feedManifestName(
   platform: NodeJS.Platform = process.platform,
   arch: string = process.arch,
-  distribution: DistributionTarget = CURRENT_DISTRIBUTION,
   channel: UpdateChannel = 'stable',
 ): string {
   const suffix = platform === 'darwin' ? '-mac' : platform === 'linux' ? '-linux' : '';
-  return `${feedChannelName(platform, arch, distribution, channel)}${suffix}.yml`;
+  return `${feedChannelName(platform, arch, channel)}${suffix}.yml`;
 }
 
 const RELEASE_DOWNLOAD = 'https://github.com/debpalash/VoiceStudio/releases/download';
@@ -103,7 +98,7 @@ export async function resolveBetaFeed(
     const rank = releaseRank(tag);
     if (!rank || item.draft === true || !Array.isArray(item.assets)) return [];
     const kind = rank[3] === Number.MAX_SAFE_INTEGER ? 'stable' : 'beta';
-    const manifest = feedManifestName(platform, arch, 'direct', kind);
+    const manifest = feedManifestName(platform, arch, kind);
     const published = item.assets.some(
       (asset) => asset && (asset as Record<string, unknown>).name === manifest,
     );
@@ -112,7 +107,7 @@ export async function resolveBetaFeed(
           {
             tag,
             rank,
-            channel: feedChannelName(platform, arch, 'direct', kind),
+            channel: feedChannelName(platform, arch, kind),
             assets: releaseAssets(item.assets),
           },
         ]
@@ -283,67 +278,6 @@ export function classifyUpdateError(
   return phase;
 }
 
-export async function resolveUpdateFeedUrl(
-  distribution: DistributionTarget,
-  platform: NodeJS.Platform = process.platform,
-  arch: string = process.arch,
-  fetcher: typeof fetch = fetch,
-): Promise<string> {
-  if (distribution !== 'microsoft-store') return STABLE_FEED;
-  const manifest = feedManifestName(platform, arch, distribution);
-  const response = await fetcher(RELEASES_API, {
-    headers: {
-      Accept: 'application/vnd.github+json',
-      'User-Agent': 'VoiceStudio',
-    },
-    signal: AbortSignal.timeout(10_000),
-  });
-  if (!response.ok) throw new Error(`Store update feed lookup failed (${response.status})`);
-  const releases: unknown = await response.json();
-  if (!Array.isArray(releases)) throw new Error('Store update feed lookup returned invalid data');
-  const matchingReleases = releases.flatMap(
-    (
-      value,
-    ): Array<{
-      release: Record<string, unknown>;
-      version: [number, number, number];
-    }> => {
-      if (!value || typeof value !== 'object') return [];
-      const item = value as Record<string, unknown>;
-      const version =
-        typeof item.tag_name === 'string' ? item.tag_name.match(/^v(\d+)\.(\d+)\.(\d+)$/) : null;
-      const publishesManifest =
-        Array.isArray(item.assets) &&
-        item.assets.some(
-          (asset) =>
-            asset &&
-            typeof asset === 'object' &&
-            (asset as Record<string, unknown>).name === manifest,
-        );
-      return version && publishesManifest
-        ? [
-            {
-              release: item,
-              version: [Number(version[1]), Number(version[2]), Number(version[3])],
-            },
-          ]
-        : [];
-    },
-  );
-  matchingReleases.sort((left, right) => {
-    for (let index = 0; index < left.version.length; index += 1) {
-      const difference = right.version[index] - left.version[index];
-      if (difference) return difference;
-    }
-    return 0;
-  });
-  const release = matchingReleases[0]?.release;
-  if (!release) throw new Error(`No Microsoft Store update feed publishes ${manifest}`);
-  return `https://github.com/debpalash/VoiceStudio/releases/download/${encodeURIComponent(
-    release.tag_name as string,
-  )}`;
-}
-
 export const UPDATE_CHANNELS = {
   getState: 'updates:getState',
   check: 'updates:check',
@@ -510,7 +444,7 @@ export class DesktopUpdater {
   private cacheCleanup: Promise<void> | null = null;
 
   constructor(
-    private readonly distribution: DistributionTarget = CURRENT_DISTRIBUTION,
+    distribution: DistributionTarget = CURRENT_DISTRIBUTION,
     private readonly feedFetcher: typeof fetch = fetch,
     private readonly retryDelaysMs: readonly number[] = UPDATE_RETRY_DELAYS_MS,
     private readonly stallTimeoutMs: number = UPDATE_STALL_TIMEOUT_MS,
@@ -521,9 +455,8 @@ export class DesktopUpdater {
         ? 'package-manager'
         : buildReason;
     const supported = unsupportedReason === null;
-    // Store builds are stable-only, so they expose no channel to switch. A dev
-    // run cannot update itself but still shows and saves the channel.
-    const selectable = (supported || !app.isPackaged) && distribution !== 'microsoft-store';
+    // A dev run cannot update itself but still shows and saves the channel.
+    const selectable = supported || !app.isPackaged;
     if (selectable) this.channel = readSavedUpdateChannel();
     this.state = {
       status: supported ? 'idle' : 'unsupported',
@@ -663,8 +596,7 @@ export class DesktopUpdater {
         errorKind: classifyUpdateError(error, phase),
       });
     });
-    if (this.distribution !== 'microsoft-store')
-      this.configureFeed({ url: STABLE_FEED, channel: feedChannelName() });
+    this.configureFeed({ url: STABLE_FEED, channel: feedChannelName() });
   }
 
   snapshot(): UpdateState {
@@ -710,19 +642,9 @@ export class DesktopUpdater {
           await this.withRetry(this.retryDelaysMs, async () => {
             attempt.feed = undefined;
             const feed: UpdateFeed =
-              this.distribution === 'microsoft-store'
-                ? {
-                    url: await resolveUpdateFeedUrl(
-                      this.distribution,
-                      process.platform,
-                      process.arch,
-                      this.feedFetcher,
-                    ),
-                    channel: feedChannelName(process.platform, process.arch, this.distribution),
-                  }
-                : this.channel === 'beta'
-                  ? await resolveBetaFeed(process.platform, process.arch, this.feedFetcher)
-                  : { url: STABLE_FEED, channel: feedChannelName() };
+              this.channel === 'beta'
+                ? await resolveBetaFeed(process.platform, process.arch, this.feedFetcher)
+                : { url: STABLE_FEED, channel: feedChannelName() };
             this.configureFeed(feed);
             attempt.feed = feed;
             await autoUpdater.checkForUpdates();
@@ -847,11 +769,7 @@ export class DesktopUpdater {
    * the asset route is never used when the normal feed works.
    */
   private canUseAssetRoute(error: unknown): boolean {
-    return (
-      this.distribution !== 'microsoft-store' &&
-      this.feed?.viaApi !== true &&
-      isTransientUpdateError(error)
-    );
+    return this.feed?.viaApi !== true && isTransientUpdateError(error);
   }
 
   /** The feed's release with asset ids; Stable spends its one API request here. */

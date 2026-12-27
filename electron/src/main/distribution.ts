@@ -1,30 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
-import {
-  DISTRIBUTION_PROFILES,
-  type DistributionProfile,
-  type DistributionTarget,
-} from '../../../config/distributions.mjs';
+import { DISTRIBUTION_PROFILES, type DistributionTarget } from '../../../config/distributions.mjs';
 
 export const CURRENT_DISTRIBUTION = __DISTRIBUTION_TARGET__ as DistributionTarget;
-
-/**
- * Where the app and its terminal command meet: the Mac App Store build's
- * shared group container (both are sandboxed, each in its own container), or
- * userData everywhere else. `home` must be the account's real home; inside the
- * sandbox `os.homedir()` is the app's container.
- */
-export function terminalMeetingDirectory(
-  userData: string,
-  home: string,
-  group: string = __MAS_APP_GROUP__,
-): string {
-  return group ? join(home, 'Library', 'Group Containers', group) : userData;
-}
-
-export function currentDistributionProfile(): DistributionProfile {
-  return DISTRIBUTION_PROFILES[CURRENT_DISTRIBUTION];
-}
 
 /**
  * Why this build cannot update itself, or null when it can. A fixed enum so

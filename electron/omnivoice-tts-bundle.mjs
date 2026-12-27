@@ -6,25 +6,11 @@
 // (`<root>/bin/omnivoice-tts-<slug>` in backend/engines/omnivoice_gguf/backend.py)
 // finds it there unchanged.
 //
-// The backend verifies every file against bin/checksums.sha256. Code signing
-// rewrites the files it signs, so the manifest is recomputed after signing:
-// in afterPack on Windows (the .exe is signed while it is copied), and before
-// the bundle seal on macOS (signMac).
-import { execFileSync } from 'node:child_process';
-import { homedir } from 'node:os';
+// The backend verifies every file against bin/checksums.sha256, which afterPack
+// recomputes from the files as they ship.
 import { createHash } from 'node:crypto';
-import {
-  chmodSync,
-  closeSync,
-  existsSync,
-  openSync,
-  readFileSync,
-  readSync,
-  readdirSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
-import { dirname, join, resolve, sep } from 'node:path';
+import { chmodSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -68,8 +54,7 @@ function stagedFiles(dir) {
  */
 export function omnivoiceTtsResources(dir = OMNIVOICE_TTS_STAGING_DIR) {
   const files = stagedFiles(dir);
-  // Zero-byte placeholders (the files tracked in bin/ for other platforms,
-  // which the Mac App Store workflow copies along with the built runtime) are
+  // Zero-byte placeholders (the files tracked in bin/ for other platforms) are
   // not runtimes and need no server.
   const cli = files.filter(
     (name) => name.startsWith('omnivoice-tts-') && statSync(join(dir, name)).size > 0,
@@ -129,12 +114,7 @@ function packagedBinDir(context) {
   return join(context.packager.getResourcesDir(context.appOutDir), OMNIVOICE_TTS_RESOURCE_DIR);
 }
 
-/**
- * afterPack: restore the execute bits the artifact download drops and refresh
- * the manifest. On Windows electron-builder has already signed the runtime's
- * .exe while copying extraResources (when a certificate is configured), so the
- * manifest must describe the signed bytes. macOS signing happens in signMac.
- */
+/** afterPack: restore the execute bits the artifact download drops and refresh the manifest. */
 export function finalizeOmnivoiceTts(context) {
   const binDir = packagedBinDir(context);
   if (!existsSync(join(binDir, OMNIVOICE_TTS_MANIFEST))) return;
@@ -144,150 +124,4 @@ export function finalizeOmnivoiceTts(context) {
     }
   }
   rewriteManifest(binDir);
-}
-
-const MACH_O_MAGICS = new Set([
-  'feedface',
-  'feedfacf',
-  'cefaedfe',
-  'cffaedfe',
-  'cafebabe',
-  'bebafeca',
-]);
-
-export function isMachO(path) {
-  const descriptor = openSync(path, 'r');
-  try {
-    const header = Buffer.alloc(4);
-    return readSync(descriptor, header, 0, 4, 0) === 4 && MACH_O_MAGICS.has(header.toString('hex'));
-  } finally {
-    closeSync(descriptor);
-  }
-}
-
-const TIMESTAMP_RETRY_PATTERNS = [
-  /a timestamp was expected but was not found/i,
-  /the timestamp service is not available/i,
-  /timestamp[^\n]*(timed out|timeout|network|connection|unreachable|could not connect|offline|internet)/i,
-  /(timed out|network|connection|unreachable|offline|internet)[^\n]*timestamp/i,
-];
-
-/** True when codesign failed only because Apple's timestamp service was unreachable. */
-export function isTimestampServiceError(text) {
-  return TIMESTAMP_RETRY_PATTERNS.some((pattern) => pattern.test(String(text ?? '')));
-}
-
-function redactHome(text) {
-  const home = homedir();
-  return home && home.length > 1 ? String(text).split(home).join('~') : String(text);
-}
-
-const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/**
- * Run `codesign`, retrying only transient timestamp-service failures with
- * growing backoff. Any other failure throws immediately.
- */
-export async function runCodesign(args, {
-  run = execFileSync,
-  sleep = defaultSleep,
-  delaysMs = [5000, 15000, 30000],
-  log = console.warn,
-} = {}) {
-  const attempts = delaysMs.length + 1;
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      run('codesign', args, { stdio: ['inherit', 'inherit', 'pipe'] });
-      return;
-    } catch (error) {
-      const stderr = redactHome(error?.stderr ?? '');
-      if (stderr) process.stderr.write(stderr.endsWith('\n') ? stderr : `${stderr}\n`);
-      const reason = stderr || String(error?.message ?? error);
-      if (!isTimestampServiceError(reason)) throw error;
-      if (attempt >= attempts) {
-        throw new Error(`codesign timestamp service failed after ${attempts} attempts: ${redactHome(reason).trim()}`, { cause: error });
-      }
-      const delay = delaysMs[attempt - 1];
-      log(`codesign timestamp service error (attempt ${attempt}/${attempts}), retrying in ${delay / 1000}s: ${redactHome(reason).trim().split('\n')[0]}`);
-      await sleep(delay);
-    }
-  }
-}
-
-/** The codesign arguments @electron/osx-sign uses for one file. */
-export function codesignArgs(opts, file, overrides = {}) {
-  const options = { ...opts.optionsForFile?.(file), ...overrides };
-  const args = ['--sign', opts.identity, '--force'];
-  if (opts.keychain) args.push('--keychain', opts.keychain);
-  if (options.requirements) args.push('--requirements', options.requirements);
-  args.push(options.timestamp ? `--timestamp=${options.timestamp}` : '--timestamp');
-  const flags = [options.signatureFlags ?? []]
-    .flat()
-    .flatMap((flag) => String(flag).split(','))
-    .map((flag) => flag.trim())
-    .filter(Boolean);
-  if (options.hardenedRuntime) flags.push('runtime');
-  if (flags.length) args.push('--options', [...new Set(flags)].join(','));
-  if (options.additionalArguments) args.push(...options.additionalArguments);
-  if (options.entitlements) args.push('--entitlements', options.entitlements);
-  args.push(file);
-  return args;
-}
-
-export const MAS_CLI_ENTITLEMENTS = resolve(here, 'build/entitlements.mas.cli.plist');
-export const MAS_CLI_IDENTIFIER = 'sh.voicestudio.mac.cli';
-
-/** The MAS terminal command's own sandbox: no inherited entitlements, a stable identifier. */
-export function masCliSignOptions() {
-  return {
-    entitlements: MAS_CLI_ENTITLEMENTS,
-    hardenedRuntime: false,
-    additionalArguments: ['--identifier', MAS_CLI_IDENTIFIER],
-  };
-}
-
-/**
- * mac.sign: sign the bundled runtime first with the app's identity and
- * options, refresh its manifest, then run electron-builder's default signing
- * for everything else (skipping the runtime, so its bytes keep matching the
- * manifest the bundle seal now covers).
- */
-export async function signMac(opts, packager) {
-  const cliDir = join(opts.app, 'Contents', 'Resources', 'cli');
-  const cliFiles = (dir) => !existsSync(dir) ? [] : readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    return entry.isDirectory() ? cliFiles(path) : entry.isFile() && isMachO(path) ? [path] : [];
-  });
-  // PyInstaller's interpreter and extension modules need the app's signing identity too.
-  // In a Mac App Store build the command runs from Terminal, outside the app's
-  // sandbox, so its executable gets its own sandbox (an inheriting tool with no
-  // sandboxed parent is killed) and electron-builder must not re-sign it below.
-  const masCli = opts.platform === 'mas' && existsSync(cliDir);
-  if (opts.identity) {
-    for (const file of cliFiles(cliDir)) {
-      const standalone = masCli && file === join(cliDir, 'voicestudio');
-      const overrides = standalone ? masCliSignOptions() : {};
-      await runCodesign(codesignArgs(opts, file, overrides), opts.codesignRetry);
-    }
-  }
-  const binDir = join(opts.app, 'Contents', 'Resources', OMNIVOICE_TTS_RESOURCE_DIR);
-  let ignore = opts.ignore;
-  if (opts.identity && masCli) {
-    const previous = [ignore ?? []].flat();
-    ignore = (file) =>
-      file.startsWith(cliDir + sep) ||
-      previous.some((rule) => (typeof rule === 'function' ? rule(file) : file.match(rule)));
-  }
-  if (opts.identity && existsSync(join(binDir, OMNIVOICE_TTS_MANIFEST))) {
-    for (const name of stagedFiles(binDir)) {
-      const file = join(binDir, name);
-      if (isMachO(file)) await runCodesign(codesignArgs(opts, file), opts.codesignRetry);
-    }
-    rewriteManifest(binDir);
-    const previous = [ignore ?? []].flat();
-    ignore = (file) =>
-      file.startsWith(binDir + sep) ||
-      previous.some((rule) => (typeof rule === 'function' ? rule(file) : file.match(rule)));
-  }
-  return packager.doSign({ ...opts, ignore }, { sign: null }, { name: opts.identity });
 }

@@ -107,7 +107,6 @@ import {
   registerUpdateIpc,
   releaseSize,
   resolveBetaFeed,
-  resolveUpdateFeedUrl,
   UPDATE_CHANNELS,
   updatePayloadExtension,
 } from './updater';
@@ -193,69 +192,6 @@ describe('DesktopUpdater', () => {
     });
   });
 
-  test('keeps Microsoft Store updates on the newest release containing its feed', async () => {
-    const channel = `electron-microsoft-store-stable-${process.platform}-${process.arch}`;
-    const manifest = feedManifestName(process.platform, process.arch, 'microsoft-store');
-    const feedFetcher = vi.fn(
-      async () =>
-        new Response(
-          JSON.stringify([
-            { tag_name: 'v0.5.6', assets: [{ name: manifest }] },
-            { tag_name: 'v0.5.8', assets: [{ name: 'unrelated.txt' }] },
-            { tag_name: 'v0.5.7', assets: [{ name: manifest }] },
-          ]),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
-        ),
-    );
-    const updater = new DesktopUpdater('microsoft-store', feedFetcher);
-    expect(mocks.autoUpdater.setFeedURL).not.toHaveBeenCalled();
-    await updater.check();
-    expect(mocks.autoUpdater.channel).toBe(channel);
-    expect(mocks.autoUpdater.setFeedURL).toHaveBeenLastCalledWith({
-      provider: 'generic',
-      url: 'https://github.com/debpalash/VoiceStudio/releases/download/v0.5.7',
-      channel,
-      useMultipleRangeRequest: false,
-    });
-  });
-
-  test('prevents downloads from racing Store feed discovery', async () => {
-    const manifest = feedManifestName(process.platform, process.arch, 'microsoft-store');
-    let finishFeedLookup!: (response: Response) => void;
-    const feedFetcher = vi.fn(
-      () => new Promise<Response>((resolve) => (finishFeedLookup = resolve)),
-    );
-    const updater = new DesktopUpdater('microsoft-store', feedFetcher);
-    emit('update-available', { version: '0.5.7', releaseNotes: null });
-
-    const check = updater.check();
-    expect(updater.snapshot().status).toBe('checking');
-    await updater.download();
-    expect(mocks.autoUpdater.downloadUpdate).not.toHaveBeenCalled();
-
-    finishFeedLookup(
-      new Response(JSON.stringify([{ tag_name: 'v0.5.7', assets: [{ name: manifest }] }]), {
-        status: 200,
-      }),
-    );
-    await check;
-    expect(mocks.autoUpdater.checkForUpdates).toHaveBeenCalledOnce();
-  });
-
-  test('preserves an available update when quiet Store feed discovery fails', async () => {
-    const feedFetcher = vi.fn(async () => new Response('unavailable', { status: 503 }));
-    const updater = new DesktopUpdater('microsoft-store', feedFetcher, []);
-    emit('update-available', { version: '0.5.7', releaseNotes: 'Ready' });
-
-    await updater.check(true);
-
-    expect(updater.snapshot()).toMatchObject({
-      status: 'available',
-      availableVersion: '0.5.7',
-      notes: 'Ready',
-    });
-  });
-
   test('reports transfer size, speed and eta while coalescing duplicate actions', async () => {
     const updater = new DesktopUpdater();
     let finishCheck!: () => void;
@@ -303,8 +239,8 @@ describe('DesktopUpdater', () => {
   test('a saved Beta choice survives restarts and checks the newest beta or stable release', async () => {
     const platform = process.platform;
     const arch = process.arch;
-    const beta = feedManifestName(platform, arch, 'direct', 'beta');
-    const stable = feedManifestName(platform, arch, 'direct', 'stable');
+    const beta = feedManifestName(platform, arch, 'beta');
+    const stable = feedManifestName(platform, arch, 'stable');
     const feedFetcher = vi.fn(
       async () =>
         new Response(
@@ -339,8 +275,8 @@ describe('DesktopUpdater', () => {
   });
 
   test('Beta rolls onto a stable release that passes the newest beta', async () => {
-    const stable = feedManifestName(process.platform, process.arch, 'direct', 'stable');
-    const beta = feedManifestName(process.platform, process.arch, 'direct', 'beta');
+    const stable = feedManifestName(process.platform, process.arch, 'stable');
+    const beta = feedManifestName(process.platform, process.arch, 'beta');
     const feed = await resolveBetaFeed(
       process.platform,
       process.arch,
@@ -394,16 +330,6 @@ describe('DesktopUpdater', () => {
     emit('download-progress', { percent: 10 });
     expect(updater.setChannel('stable').channel).toBe('beta');
     expect(readSavedUpdateChannel()).toBe('beta');
-  });
-
-  test('Store builds expose no channel and ignore switch requests', () => {
-    const updater = new DesktopUpdater('microsoft-store', vi.fn());
-    expect(updater.snapshot()).not.toHaveProperty('channel', expect.anything());
-    updater.setChannel('beta');
-    expect(mocks.fs.writeFileSync).not.toHaveBeenCalled();
-    expect(feedManifestName(process.platform, process.arch, 'microsoft-store', 'beta')).toContain(
-      'microsoft-store-stable',
-    );
   });
 
   test('a channel file that cannot be written never blocks the updater', () => {
@@ -503,7 +429,7 @@ describe('DesktopUpdater', () => {
   });
 
   test('retries the Beta releases lookup', async () => {
-    const beta = feedManifestName(process.platform, process.arch, 'direct', 'beta');
+    const beta = feedManifestName(process.platform, process.arch, 'beta');
     const feedFetcher = vi
       .fn()
       .mockResolvedValueOnce(new Response('bad gateway', { status: 502 }))
@@ -520,8 +446,8 @@ describe('DesktopUpdater', () => {
   });
 
   test('retries a download once on a transient error', async () => {
-    // Store builds have no asset-route fallback, so this isolates the retry.
-    const updater = new DesktopUpdater('microsoft-store', vi.fn(), [0, 0]);
+    const feedFetcher = vi.fn(async () => new Response('unavailable', { status: 503 }));
+    const updater = new DesktopUpdater('direct', feedFetcher, [0, 0]);
     emit('update-available', { version: '0.5.3' });
     mocks.autoUpdater.downloadUpdate.mockRejectedValue(new Error('504 Gateway Timeout'));
     expect((await updater.download()).status).toBe('error');
@@ -750,41 +676,6 @@ describe('DesktopUpdater', () => {
     }
   });
 
-  test.each(['snap-store', 'mac-app-store'] as const)(
-    'defers updates to the %s even when the updater environment override is absent',
-    async (distribution) => {
-      const updater = new DesktopUpdater(distribution);
-      expect(updater.snapshot()).toMatchObject({
-        status: 'unsupported',
-        unsupportedReason: 'store',
-      });
-      await updater.check();
-      await updater.download();
-      updater.install();
-      expect(mocks.autoUpdater.setFeedURL).not.toHaveBeenCalled();
-      expect(mocks.autoUpdater.checkForUpdates).not.toHaveBeenCalled();
-      expect(mocks.autoUpdater.downloadUpdate).not.toHaveBeenCalled();
-      expect(mocks.autoUpdater.quitAndInstall).not.toHaveBeenCalled();
-    },
-  );
-
-  test('retains application-owned updates for the Microsoft Store EXE package', async () => {
-    const manifest = feedManifestName(process.platform, process.arch, 'microsoft-store');
-    const feedFetcher = vi.fn(
-      async () =>
-        new Response(JSON.stringify([{ tag_name: 'v0.5.7', assets: [{ name: manifest }] }]), {
-          status: 200,
-        }),
-    );
-    const updater = new DesktopUpdater('microsoft-store', feedFetcher);
-    expect(updater.snapshot()).toMatchObject({ status: 'idle' });
-    expect(updater.snapshot().unsupportedReason).toBeUndefined();
-    expect(mocks.autoUpdater.setFeedURL).not.toHaveBeenCalled();
-    await updater.check();
-    expect(mocks.autoUpdater.setFeedURL).toHaveBeenCalledOnce();
-    expect(mocks.autoUpdater.checkForUpdates).toHaveBeenCalledOnce();
-  });
-
   test('loads and validates native release history without trusting GitHub response fields', async () => {
     const fetcher = vi.fn().mockResolvedValue(
       new Response(
@@ -864,7 +755,7 @@ describe('DesktopUpdater', () => {
 
 describe('release-download outage fallback', () => {
   const channel = `electron-stable-${process.platform}-${process.arch}`;
-  const manifest = feedManifestName(process.platform, process.arch, 'direct', 'stable');
+  const manifest = feedManifestName(process.platform, process.arch, 'stable');
   const latestRelease = () =>
     new Response(
       JSON.stringify({
@@ -944,7 +835,7 @@ describe('release-download outage fallback', () => {
   });
 
   test('Beta reuses its release lookup for the fallback', async () => {
-    const beta = feedManifestName(process.platform, process.arch, 'direct', 'beta');
+    const beta = feedManifestName(process.platform, process.arch, 'beta');
     const feedFetcher = vi.fn(
       async () =>
         new Response(
@@ -1054,11 +945,11 @@ describe('download stall watchdog', () => {
     vi.useRealTimers();
   });
 
-  // Store builds skip the asset-route fallback, isolating the watchdog.
   function startDownload(retryDelays: number[] = []) {
-    const updater = new DesktopUpdater('microsoft-store', vi.fn(), retryDelays);
+    const feedFetcher = vi.fn(async () => new Response('unavailable', { status: 503 }));
+    const updater = new DesktopUpdater('direct', feedFetcher, retryDelays);
     emit('update-available', { version: '0.5.9' });
-    return { updater, download: updater.download() };
+    return { updater, feedFetcher, download: updater.download() };
   }
 
   test('cancels a download that receives no data for 45 seconds and reports a transient error', async () => {
@@ -1067,7 +958,7 @@ describe('download stall watchdog', () => {
       tokens.push(token);
       return new Promise(() => undefined);
     });
-    const { download } = startDownload([0]);
+    const { download, feedFetcher } = startDownload([0]);
     await vi.advanceTimersByTimeAsync(44_999);
     expect(tokens[0].cancelled).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
@@ -1077,7 +968,8 @@ describe('download stall watchdog', () => {
     const state = await download;
     expect(mocks.autoUpdater.downloadUpdate).toHaveBeenCalledTimes(2);
     expect(tokens[1].cancelled).toBe(true);
-    expect(state).toMatchObject({ status: 'error', error: expect.stringContaining('45 seconds') });
+    expect(feedFetcher).toHaveBeenCalledOnce();
+    expect(state).toMatchObject({ status: 'error', error: 'Latest release lookup failed (503)' });
     expect(mocks.autoUpdater.removeListener).toHaveBeenCalled();
   });
 
@@ -1144,21 +1036,6 @@ describe('update feed selection', () => {
     expect(feedManifestName('win32', 'x64')).toBe('electron-stable-win32-x64.yml');
     expect(feedManifestName('darwin', 'arm64')).toBe('electron-stable-darwin-arm64-mac.yml');
     expect(feedManifestName('linux', 'x64')).toBe('electron-stable-linux-x64-linux.yml');
-    expect(feedManifestName('win32', 'x64', 'microsoft-store')).toBe(
-      'electron-microsoft-store-stable-win32-x64.yml',
-    );
-  });
-
-  test('rejects Store feed discovery when no release contains its manifest', async () => {
-    const fetcher = vi.fn(
-      async () =>
-        new Response(JSON.stringify([{ tag_name: 'v0.5.8', assets: [] }]), {
-          status: 200,
-        }),
-    );
-    await expect(resolveUpdateFeedUrl('microsoft-store', 'win32', 'x64', fetcher)).rejects.toThrow(
-      'No Microsoft Store update feed publishes',
-    );
   });
 });
 

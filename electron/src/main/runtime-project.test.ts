@@ -1929,12 +1929,12 @@ describe('packaged runtime setup', () => {
     await installRuntime(bundle, project, 'uv', run, new AbortController().signal);
     expect(run.mock.calls.some(([, args]) => args.includes('sync'))).toBe(true);
   });
-  it('pins the release workflow installer version', async () => {
-    const release = await readFile(
-      new URL('../../../.github/workflows/electron-release.yml', import.meta.url),
+  it('pins the build workflow installer version', async () => {
+    const build = await readFile(
+      new URL('../../../.github/workflows/electron-build.yml', import.meta.url),
       'utf8',
     );
-    expect(release).toContain(`version: '${UV_VERSION}'`);
+    expect(build).toContain(`version: '${UV_VERSION}'`);
   });
 });
 

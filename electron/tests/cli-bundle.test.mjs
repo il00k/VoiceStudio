@@ -17,7 +17,6 @@ import { cliBuildArguments, wirePackagedCli } from '../cli-bundle.mjs';
 import { bundleSymlinkProblems } from '../packaging/bundle-symlinks.mjs';
 import { packagePlatform } from '../packaging/platform.mjs';
 import { nativeTarget } from '../native-helper-build.mjs';
-import { MAS_APP_GROUP } from '../../config/mac-app-store.mjs';
 
 test('builds the CLI package with an embedded interpreter and package data', () => {
   const args = cliBuildArguments('/fixture');
@@ -30,7 +29,7 @@ test('builds the CLI package with an embedded interpreter and package data', () 
 });
 
 // `mas` is electron-builder's name for the Mac App Store build of macOS.
-for (const platform of ['linux', 'darwin', 'mas', 'win32']) {
+for (const platform of ['linux', 'darwin', 'mas']) {
   const macos = platform === 'darwin' || platform === 'mas';
   test(`packages a private desktop target and a public CLI (${platform})`, (t) => {
     const root = mkdtempSync(join(tmpdir(), 'vs-cli-layout-'));
@@ -50,11 +49,11 @@ for (const platform of ['linux', 'darwin', 'mas', 'win32']) {
     const linked = process.platform !== 'win32';
     if (linked)
       symlinkSync('Python.framework/Versions/3.11/Python', join(bundle, '_internal/Python'));
-    const cliName = platform === 'win32' ? 'voicestudio.exe' : 'voicestudio';
+    const cliName = 'voicestudio';
     writeFileSync(join(bundle, cliName), '#!/bin/sh\nprintf "CLI:%s\\n" "$*"\n', { mode: 0o755 });
     const desktop = macos
       ? join(appOutDir, 'VoiceStudio.app/Contents/MacOS/VoiceStudio')
-      : join(appOutDir, platform === 'win32' ? 'VoiceStudio.exe' : 'voicestudio');
+      : join(appOutDir, 'voicestudio');
     mkdirSync(join(desktop, '..'), { recursive: true });
     writeFileSync(desktop, 'original desktop');
     const context = {
@@ -91,10 +90,7 @@ for (const platform of ['linux', 'darwin', 'mas', 'win32']) {
       }
     } else {
       assert.equal(readFileSync(desktop, 'utf8'), 'original desktop');
-      assert.equal(
-        manifest.executable.replaceAll('\\', '/'),
-        macos ? '../../MacOS/VoiceStudio' : '../../VoiceStudio.exe',
-      );
+      assert.equal(manifest.executable.replaceAll('\\', '/'), '../../MacOS/VoiceStudio');
     }
   });
 }
@@ -129,32 +125,4 @@ test('packaging hooks treat the Mac App Store platform as macOS', () => {
     nativeTarget(packagePlatform({ electronPlatformName: 'mas' }), 'arm64'),
     'aarch64-apple-darwin',
   );
-});
-
-test('the Mac App Store command records the shared group container in its manifest', (t) => {
-  for (const [distribution, expected] of [
-    ['mac-app-store', MAS_APP_GROUP],
-    ['direct', undefined],
-  ]) {
-    const root = mkdtempSync(join(tmpdir(), 'vs-cli-group-'));
-    t.after(() => rmSync(root, { recursive: true, force: true }));
-    const appOutDir = join(root, 'out');
-    const resources = join(appOutDir, 'VoiceStudio.app/Contents/Resources');
-    const bundle = join(root, 'bundle');
-    mkdirSync(resources, { recursive: true });
-    mkdirSync(bundle, { recursive: true });
-    writeFileSync(join(bundle, 'voicestudio'), '');
-    const context = {
-      appOutDir,
-      electronPlatformName: 'mas',
-      packager: {
-        appInfo: { productFilename: 'VoiceStudio', version: '9.8.7' },
-        config: { extraMetadata: { voicestudioDistribution: distribution } },
-        getResourcesDir: () => resources,
-      },
-    };
-    wirePackagedCli(context, bundle);
-    const manifest = JSON.parse(readFileSync(join(resources, 'cli/desktop.json'), 'utf8'));
-    assert.equal(manifest.appGroup, expected, distribution);
-  }
 });

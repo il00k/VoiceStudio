@@ -136,25 +136,6 @@ test("failed dependency sync never continues into setup or reports success", asy
   );
 });
 
-test("an Intel Mac stops before syncing and names the remote-backend path (#3584)", async () => {
-  let ran = false;
-  await assert.rejects(
-    setupApi({
-      platform: "darwin",
-      arch: "x64",
-      selectVariant: async () => "native",
-      log: () => {},
-      repairNativeLibraries: async () => {},
-      run: () => {
-        ran = true;
-        return { status: 0 };
-      },
-    }),
-    /Intel Macs cannot install the local backend[\s\S]*backend on another computer/,
-  );
-  assert.equal(ran, false);
-});
-
 function sourceFixture(t) {
   const checkout = mkdtempSync(join(tmpdir(), "vs-source-"));
   t.after(() => rmSync(checkout, { recursive: true, force: true }));
@@ -366,43 +347,6 @@ test("Windows ROCm opt-in preserves the explicit recipe regardless of NVIDIA", a
     );
   }
   assert.equal(requestedTorchVariant({ OMNIVOICE_TORCH_VARIANT: "default" }), "cuda");
-});
-
-test("Windows ARM64 selects CPU wheels and an emulated x64 Python", async () => {
-  assert.equal(
-    await selectTorchVariant({
-      env: {},
-      platform: "win32",
-      arch: "arm64",
-      nvidiaAvailable: () => {
-        throw Error("unexpected probe");
-      },
-    }),
-    "cpu",
-  );
-  const calls = [];
-  await setupApi({
-    env: {},
-    platform: "win32",
-    arch: "arm64",
-    log: () => {},
-    repairNativeLibraries: async () => {},
-    run: (_command, args) => {
-      calls.push(args);
-      return { status: 0 };
-    },
-  });
-  assert.deepEqual(calls[0], [
-    "sync",
-    "--locked",
-    "--no-group",
-    "cuda",
-    "--group",
-    "cpu",
-    "--python",
-    "cpython-3.11-windows-x86_64",
-  ]);
-  assert.deepEqual(calls[1], ["run", "--no-sync", "python", "scripts/setup.py"]);
 });
 
 test("native library repair failure stops before Python post-install", async () => {

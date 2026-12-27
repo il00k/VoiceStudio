@@ -53,11 +53,6 @@ vi.mock('electron', () => ({
 vi.mock('./backend', () => ({ backendRoot: () => '/fixture/backend' }));
 vi.mock('./site-browser', () => ({ registerSiteBrowser: vi.fn() }));
 vi.mock('./replace-file', () => ({ replaceFile: native.write }));
-vi.mock('./security-scoped-files', () => ({
-  securityScopedDialogOptions: (options: unknown) => options,
-  withSecurityScopedBookmark: async (_bookmark: unknown, work: () => Promise<unknown>) => work(),
-  retainSecurityScopedDirectory: vi.fn(),
-}));
 import { CHANNELS, registerIpc } from './ipc';
 const event = (win: typeof native.primary) => ({
   sender: win.webContents,

@@ -64,6 +64,18 @@ Install and startup failures show a code on the failure screen and in the in-app
 
 Your antivirus quarantined or refused an engine file. Restore the file, add the runtime folder to its exclusions, then retry.
 
+### `WINDOWS_APP_CONTROL_BLOCKED`
+
+Reported only by upstream's Windows builds, when Smart App Control, WDAC or AppLocker refuses to run the engine. It does not occur on this Linux build; see upstream's [Windows guide](https://github.com/debpalash/VoiceStudio/blob/main/docs/install/windows.md).
+
+### `GATEKEEPER_QUARANTINE`
+
+Reported only by upstream's macOS builds, when Gatekeeper quarantines the engine. It does not occur on this Linux build; see upstream's [Gatekeeper quarantine](https://github.com/debpalash/VoiceStudio/blob/main/docs/install/macos.md#gatekeeper-quarantine).
+
+### `NATIVE_IN_PAGE_ERROR`
+
+Reported only on Windows (`0xC0000006 STATUS_IN_PAGE_ERROR`), when Windows cannot read part of a memory-mapped file such as a model. It does not occur on this Linux build.
+
 ### `EXEC_REFUSED`
 
 The OS refused to run the engine and left no evidence of what refused it. Add the runtime folder to your security software's exclusions, make sure it is not in a cloud-synced folder, then retry. If it persists, send the in-app report: it records the program that was refused.
